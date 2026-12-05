@@ -29,6 +29,16 @@ export function pitchMarkup(pitch,{minX=0,maxX=pitch.length/2,lanes=true,title='
 }
 // Visible marks stay small; interaction targets are separate transparent shapes.
 export const MARKERS={coding:.35,active:.5,analysis:.3,secondary:.23,hit:1.5};
+// Signed midpoint offset as a proportion of the chord. Same value survives rotation and rescaling.
+export const curveBend=value=>Number.isFinite(value)?Math.max(-.5,Math.min(.5,value)):0;
+export function deliveryCurve(a,b,value=0){
+ const bend=curveBend(value),dx=b.x-a.x,dy=b.y-a.y;
+ const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+ const control={x:mid.x-2*bend*dy,y:mid.y+2*bend*dx};
+ const handle={x:mid.x-bend*dy,y:mid.y+bend*dx};
+ return {d:`M${a.x} ${a.y} Q${control.x} ${control.y} ${b.x} ${b.y}`,handle};
+}
+export function bendAt(a,b,p){const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;return l2?curveBend((-(p.x-(a.x+b.x)/2)*dy+(p.y-(a.y+b.y)/2)*dx)/l2):0;}
 export function codingConnections(event){
  const p=event.coordinates??{},valid=x=>x&&!x.missing_reason&&Number.isFinite(x.x_m)&&Number.isFinite(x.y_m);
  const pairs=[['P1',event.codebook_version==='0.2'?'P6':'P4','delivery'],['P2','P3','displacement'],['P4','P5','post_intervention']];

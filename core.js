@@ -3,7 +3,7 @@ export const VERSION = '0.1';
 export const CONFIDENCE = {CLEAR:'明確', ESTIMATED:'推定を含む', UNKNOWN:'判定不能'};
 export const MISSING = {UNKNOWN:'判別不能',NOT_APPLICABLE:'該当なし',NOT_CODED:'未入力',VIDEO_UNAVAILABLE:'映像不足'};
 export const POINTS = {P1:'供給位置',P2:'GK初期位置',P3:'介入時の身体位置',P4:'ボール接触位置',P5:'介入後の到達位置',P6:'供給の最初の到達位置'};
-export const COLORS = {P1:'#202020',P2:'#555555',P3:'#333333',P4:'#000000',P5:'#777777',P6:'#111111'};
+export const COLORS = {P1:'#0072B2',P2:'#9B6500',P3:'#00845A',P4:'#D13338',P5:'#7758B5',P6:'#AD387B'};
 export const BOOK = {
  delivery_type:{label:'ボールの供給方法',options:{OPEN_PLAY_CROSS:'オープンプレーのクロス',CORNER_KICK:'コーナーキック',FREE_KICK:'フリーキック',THROW_IN:'スローイン',DIRECT_SHOT:'サイドからの直接シュート',OTHER_KICK:'その他のキック',UNKNOWN:'判別不能'}},
  delivery_height:{label:'介入直前のボールの高さ',options:{HIGH_BALL:'高い球：肩より上',MID_HEIGHT:'中間：膝より上〜肩以下',GROUND_BALL:'グラウンダー：膝以下',UNKNOWN:'判別不能'}},
@@ -114,6 +114,7 @@ export function times(e) {return {delivery:e.delivery_time_ms??e.coordinates.P1?
 export function side(e) {const p=e.coordinates.P1;if(!isPoint(p))return 'UNKNOWN';const b=(e.context.pitch.width-40.32)/2; return p.y_m<b?'LEFT':p.y_m>e.context.pitch.width-b?'RIGHT':'OUTSIDE';}
 export function validate(e,events=[]) {
  const errors=[]; const add=s=>errors.push(s); const c=e.context;
+ if(e.delivery_curve_bend!=null&&(!Number.isFinite(e.delivery_curve_bend)||Math.abs(e.delivery_curve_bend)>.5))add('軌道の曲がり具合を確認してください。');
  if(!c?.match_id?.trim()||!c?.goalkeeper_id?.trim()) add('試合ID・GK IDは必須です。');
  if(!c?.player_name?.trim()||!c?.match_name?.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(c?.match_date??'')) add('試合名・選手名・試合日を入力してください。');
  if(!(c?.pitch?.length>=33&&c.pitch.length<=150&&c.pitch.width>=40.32&&c.pitch.width<=120)) add('ピッチ寸法を確認してください（縦33〜150m、横40.32〜120m）。');
