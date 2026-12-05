@@ -130,3 +130,9 @@ GitHub PagesはSettings → Pages → SourceをGitHub Actionsに設定します�
 AI自動認識、厳密な可変FPSフレーム移動、実際の飛行軌道復元、KDE、潜在的守備範囲、判断の正誤・失点責任の推定、推測統計、共同編集は含みません。実試合の長時間映像・複数ブラウザでの運用検証は別途必要です。
 
 参考：[IFAB Law 1](https://www.theifab.com/laws/latest/the-field-of-play/)、[StatsBomb公開レポート](https://blogarchive.statsbomb.com/uploads/2022/05/StatsBomb-Bundesliga-Report-1.pdf)、[Wyscout分析フロー](https://www.hudl.com/support/wyscout/guides/analysis-reports)、[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)、[File API](https://developer.mozilla.org/en-US/docs/Web/API/File_API/Using_files_from_web_applications)。StatsBomb/Wyscoutのデータ・API接続はありません。
+
+## 軌道と位置マーカー
+
+インスイング・アウトスイング・ストレート等の軌道分類は、入力パネルだけでなくピッチ下、イベント一覧、マップのイベント詳細にも表示します。イベント一覧と分析で軌道分類による絞り込みができます。入力中のピッチにも供給位置P1→最初の到達位置P6の線を表示します（旧定義はP1→P4）。曲線や高さは2点から復元しません。
+
+位置の点は通常半径0.35m、選択中0.5m、集計マップ0.3m相当の表示に縮小しています。これは位置の表示記号で、測定誤差・身体寸法ではありません。透明な別の操作領域を設け、小さい点でも選択・ドラッグしやすくしています。

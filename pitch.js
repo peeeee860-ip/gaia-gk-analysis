@@ -27,3 +27,10 @@ export function pitchMarkup(pitch,{minX=0,maxX=pitch.length/2,lanes=true,title='
 <g data-geometry="goals" fill="none" stroke="#111111" stroke-width=".25">${minX===0?`<path d="M0 ${(W-FIELD.goalWidth)/2}H-2V${(W+FIELD.goalWidth)/2}H0"/>`:''}${maxX===L?`<path d="M${L} ${(W-FIELD.goalWidth)/2}h2V${(W+FIELD.goalWidth)/2}H${L}"/>`:''}</g></g>
 <g font-family="system-ui,sans-serif" fill="#222222" font-size="1.8"><text x="0" y="-4.5">${esc(title)}</text><text x="0" y="${span+4}">自陣ゴール：上</text><text x="${W}" y="${span+4}" text-anchor="end">横 ${W}m × 縦 ${span}m</text><text transform="translate(-4 ${span/2}) rotate(-90)" text-anchor="middle">${span}m</text></g>${footer}</svg>`;
 }
+// Visible marks stay small; interaction targets are separate transparent shapes.
+export const MARKERS={coding:.35,active:.5,analysis:.3,secondary:.23,hit:1.5};
+export function codingConnections(event){
+ const p=event.coordinates??{},valid=x=>x&&!x.missing_reason&&Number.isFinite(x.x_m)&&Number.isFinite(x.y_m);
+ const pairs=[['P1',event.codebook_version==='0.2'?'P6':'P4','delivery'],['P2','P3','displacement'],['P4','P5','post_intervention']];
+ return pairs.filter(([a,b])=>valid(p[a])&&valid(p[b])).map(([from,to,kind])=>({from,to,kind}));
+}
