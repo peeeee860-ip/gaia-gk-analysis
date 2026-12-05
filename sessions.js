@@ -80,3 +80,22 @@ export function applySessionUpdate(data,updated) {
  data.revisions.push({revision_id:uid(),entity_type:'SESSION',session_id:s.session_id,action:'UPDATE',annotator_id:s.annotator_id,changed_at:s.updated_at,before:old,after:clone(s)});
  return s;
 }
+
+// Deleted records remain in revisions, so restoration survives a reload or JSON round trip.
+export function deletedEvents(workspace){
+ const latest=new Map();for(const r of workspace.revisions)if(r.event_id)latest.set(r.event_id,r);
+ const present=new Set(workspace.events.map(e=>e.event_id));
+ return [...latest.values()].filter(r=>r.action==='DELETE'&&r.before&&!present.has(r.event_id)).reverse();
+}
+export function removeEvent(workspace,id,revision){
+ const item=workspace.events.find(e=>e.event_id===id);if(!item)return false;
+ workspace.revisions.push({...revision,event_id:id,action:'DELETE',before:structuredClone(item),after:null});
+ workspace.events=workspace.events.filter(e=>e.event_id!==id);
+ for(const [sessionId,draft]of Object.entries(workspace.session_drafts??{}))if(draft.event?.event_id===id)delete workspace.session_drafts[sessionId];
+ return true;
+}
+export function restoreEvent(workspace,id,revision){
+ const deleted=deletedEvents(workspace).find(r=>r.event_id===id);if(!deleted)return null;
+ const item=structuredClone(deleted.before);item.updated_at=revision.changed_at;
+ workspace.events.push(item);workspace.revisions.push({...revision,event_id:id,action:'RESTORE',before:null,after:structuredClone(item)});return item;
+}
