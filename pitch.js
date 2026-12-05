@@ -1,0 +1,27 @@
+// IFAB Law 1 geometry, in metres. UI/export share one source of pitch geometry.
+// Display strokes are enlarged for legibility; all geometric dimensions retain metre ratios.
+export const FIELD={goalWidth:7.32,goalAreaDepth:5.5,goalAreaWidth:18.32,penaltyDepth:16.5,penaltyWidth:40.32,penaltySpot:11,circleRadius:9.15,cornerRadius:1};
+const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+let pitchSerial=0;
+export function pitchMarkup(pitch,{minX=0,maxX=pitch.length,lanes=true,title='自陣ゴールを左に正規化',overlay='',footer='',height=0}={}) {
+ const span=maxX-minX;const L=pitch.length,W=pitch.width,B=(W-FIELD.penaltyWidth)/2,G=(W-FIELD.goalAreaWidth)/2;
+ const R=FIELD.circleRadius, arcY=Math.sqrt(R*R-(FIELD.penaltyDepth-FIELD.penaltySpot)**2),m=8,prefix='pitch'+(++pitchSerial);
+ overlay=overlay.replaceAll('url(#vectorHead)',`url(#${prefix}vectorHead)`);
+ const lines=`<g fill="none" stroke="#111111" stroke-width=".2" stroke-linejoin="miter">
+<rect data-geometry="boundary" x="0" y="0" width="${L}" height="${W}"/>
+<path data-geometry="halfway" d="M${L/2} 0V${W}"/>
+<circle data-geometry="centre-circle" cx="${L/2}" cy="${W/2}" r="${R}"/>
+<rect data-geometry="penalty-left" x="0" y="${B}" width="${FIELD.penaltyDepth}" height="${FIELD.penaltyWidth}"/>
+<rect data-geometry="penalty-right" x="${L-FIELD.penaltyDepth}" y="${B}" width="${FIELD.penaltyDepth}" height="${FIELD.penaltyWidth}"/>
+<rect data-geometry="goal-area-left" x="0" y="${G}" width="${FIELD.goalAreaDepth}" height="${FIELD.goalAreaWidth}"/>
+<rect data-geometry="goal-area-right" x="${L-FIELD.goalAreaDepth}" y="${G}" width="${FIELD.goalAreaDepth}" height="${FIELD.goalAreaWidth}"/>
+<path data-geometry="penalty-arcs" d="M16.5 ${W/2-arcY}A${R} ${R} 0 0 1 16.5 ${W/2+arcY} M${L-16.5} ${W/2-arcY}A${R} ${R} 0 0 0 ${L-16.5} ${W/2+arcY}"/>
+<path data-geometry="corners" d="M1 0A1 1 0 0 1 0 1 M${L-1} 0A1 1 0 0 0 ${L} 1 M0 ${W-1}A1 1 0 0 1 1 ${W} M${L-1} ${W}A1 1 0 0 1 ${L} ${W-1}"/>
+</g><g fill="#111111"><circle cx="11" cy="${W/2}" r=".19"/><circle cx="${L-11}" cy="${W/2}" r=".19"/><circle cx="${L/2}" cy="${W/2}" r=".19"/></g>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX-m} ${-m} ${span+2*m} ${W+2*m+height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>
+<defs><clipPath id="${prefix}clip"><rect x="${minX-.2}" y="-.2" width="${span+.4}" height="${W+.4}"/></clipPath><marker id="${prefix}vectorHead" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4" fill="#222222"/></marker></defs>
+<rect x="${minX-m}" y="${-m}" width="${span+2*m}" height="${W+2*m+height}" rx="1" fill="#ffffff"/>
+<g clip-path="url(#${prefix}clip)"><rect width="${L}" height="${W}" fill="white"/>${lanes?`<g fill="#f2f2f2"><rect width="${L}" height="${B}"/><rect y="${W-B}" width="${L}" height="${B}"/></g><path d="M0 ${B}H${L} M0 ${W-B}H${L}" fill="none" stroke="#777777" stroke-width=".15" stroke-dasharray=".8 1"/>`:''}${lines}${overlay}</g>
+<g data-geometry="goals" fill="none" stroke="#111111" stroke-width=".25">${minX===0?`<path d="M0 ${(W-FIELD.goalWidth)/2}H-2V${(W+FIELD.goalWidth)/2}H0"/>`:''}${maxX===L?`<path d="M${L} ${(W-FIELD.goalWidth)/2}h2V${(W+FIELD.goalWidth)/2}H${L}"/>`:''}</g>
+<g font-family="system-ui,sans-serif" fill="#222222" font-size="1.9"><text x="${minX}" y="-3.5">${esc(title)}</text><text x="${minX}" y="${W+4}">X ${minX}m</text><text x="${maxX}" y="${W+4}" text-anchor="end">${maxX}m</text><text x="${(minX+maxX)/2}" y="${W+4}" text-anchor="middle">${span} × ${W}m</text><text transform="translate(${minX-4} ${W/2}) rotate(-90)" text-anchor="middle">${W}m</text></g>${footer}</svg>`;
+}

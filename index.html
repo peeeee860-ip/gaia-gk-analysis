@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="GAIA — ゴールキーパーの介入を、映像とピッチで記録するローカル分析スタジオ。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>GAIA | GK Intervention Studio</title>
+<link rel="stylesheet" href="./styles.css"><script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="topbar">
+ <a class="brand" href="#studio" aria-label="GAIA スタジオ"><span class="brandmark">G</span><span>GAIA<small>GOALKEEPER ANALYSIS</small></span></a>
+ <nav aria-label="メイン画面"><button data-view="studio" class="active">Coding Studio</button><button data-view="database">Event Database <span id="eventCount">0</span></button><button data-view="analytics">Analytics</button></nav>
+ <div class="save-state" id="saveStatus" role="status">ローカル保存を準備中</div>
+ <button id="helpButton" class="icon-button" aria-label="使い方">?</button>
+</header>
+<div class="intro"><div><span class="eyebrow">AERIAL INTERVENTION / v0.1</span><h1 id="pageTitle">コーディングスタジオ</h1></div><div class="intro-actions"><button id="backupButton">JSONバックアップ</button><button id="importButton">JSONを復元</button><input id="jsonFile" type="file" accept="application/json,.json" hidden></div></div>
+<main>
+<section id="studioView" class="view">
+ <div class="studio-grid">
+  <div class="video-column">
+   <section class="panel video-panel">
+    <div class="panel-head"><h2><span class="eyebrow">01</span> Match footage</h2><label class="button primary file-button">MP4を選択<input id="videoFile" type="file" accept="video/mp4,.mp4"></label></div>
+    <div class="video-stage" id="dropZone">
+     <video id="video" playsinline preload="metadata" controls aria-label="試合映像"></video>
+     <div id="videoEmpty" class="video-empty"><div class="film-icon">▸</div><h3>MP4ファイルを読み込む</h3><p>MP4をドラッグ＆ドロップ<br>または右上の「MP4を選択」</p><small>映像は端末内で再生され、外部に送信されません</small></div>
+    </div>
+    <div id="videoError" class="error-box" hidden></div>
+    <div class="video-meta"><span id="videoName">映像が選択されていません</span><span id="videoTime">00:00.000</span></div>
+    <div class="transport"><button data-seek="-5" title="5秒戻る">−5s</button><button data-frame="-1" title="約1フレーム戻る">◁</button><button id="playButton" class="play">再生</button><button data-frame="1" title="約1フレーム進む">▷</button><button data-seek="5" title="5秒進む">+5s</button><label class="sr-only" for="speed">再生速度</label><select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><label class="fps">目安FPS<input id="fps" type="number" min="1" max="240" value="30" aria-label="コマ送り目安FPS"></label><button id="fullscreen" aria-label="全画面表示">全画面</button></div>
+    <div class="tagging"><button id="tagStart">開始をマーク <kbd>T</kbd></button><button id="tagEnd">終了をマーク <kbd>T</kbd></button><label><input type="checkbox" id="loopScene"> シーンをループ</label><span id="sceneRange">シーン未指定</span></div>
+    <div class="timeline" id="timeline" aria-label="保存イベントのタイムライン"></div>
+    <p class="fineprint">← / → 約1コマ · Shift + ← / → 5秒 · Space 再生/停止。コマ送りはFPS換算の目安で、可変FPSの厳密なフレーム移動ではありません。</p>
+   </section>
+   <section class="panel"><div class="panel-head"><h2><span class="eyebrow">RECENT</span> 記録したイベント</h2><button id="newEvent" class="small">新しいシーン</button></div><div id="recentList" class="recent-list"></div></section>
+  </div>
+  <div class="coding-column">
+   <section class="panel pitch-panel"><div class="panel-head"><h2><span class="eyebrow">02</span> Spatial annotation</h2><div class="pitch-tools"><label><input type="checkbox" id="sideLanes" checked> Side Lane</label><label>表示範囲<select id="pitchZoom"><option value="half">自陣ハーフコート</option><option value="third">ゴール前25m</option></select></label></div></div><div id="pitchContainer" class="pitch-container"></div><div id="pointLegend" class="point-legend"></div><div class="pitch-footer"><span id="pitchHint">入力ステップに合わせてピッチ上をクリック</span><button id="undoPoint" class="small">座標を取り消す</button></div></section>
+   <section class="panel coding-panel"><div class="panel-head"><h2><span class="eyebrow">03</span> Event coding</h2><label class="auto-next"><input id="autoNext" type="checkbox" checked> Auto next</label></div><div class="progress"><div id="progressBar"></div></div><div id="stepTabs" class="step-tabs"></div><div id="codingBody"></div><div class="coding-footer"><button id="backStep">戻る</button><button id="saveDraft">下書き保存</button><button id="nextStep" class="primary">確定して次へ</button></div></section>
+  </div>
+ </div>
+</section>
+<section id="databaseView" class="view" hidden><div class="panel"><div class="panel-head"><div><h2>Event Database</h2><p class="muted">保存済みイベント・下書きを確認し、映像に戻る</p></div><div class="export-controls"><select id="csvType" aria-label="CSV出力種別"><option value="events">イベントCSV</option><option value="coordinates">座標CSV</option><option value="matches">試合サマリーCSV</option><option value="players">選手サマリーCSV</option></select><button id="csvExport">CSVを書き出す</button></div></div><div id="dbFilters" class="filters"></div><div class="table-wrap"><table><thead><tr><th>時刻 / 試合</th><th>GK</th><th>供給 / 動作</th><th>接触 / 結果</th><th>状態</th><th>操作</th></tr></thead><tbody id="eventTable"></tbody></table></div></div></section>
+<section id="analyticsView" class="view" hidden><div class="analysis-heading"><div><h2>GK介入の集計・空間分析</h2><p class="muted">完了イベントのみを集計。観測した範囲を示し、潜在的な守備範囲や失点の責任は推定しません。</p></div></div><div id="analysisFilters" class="filters panel"></div><div id="kpis" class="kpi-grid"></div><div class="analysis-grid"><section class="panel"><div class="panel-head"><h2>Spatial maps</h2><div class="export-controls"><button id="svgExport">SVG</button><button id="pngExport">PNG</button></div></div><div id="mapTabs" class="map-tabs"></div><div id="analysisMap" class="analysis-map"></div><p id="mapNote" class="fineprint"></p><div id="mapEventDetails" class="map-details"></div></section><section class="panel"><div class="panel-head"><h2>Rates & outcomes</h2></div><div id="rateStats"></div></section></div><section class="panel"><div class="panel-head"><h2>空間・時間の記述統計</h2></div><div class="table-wrap" id="spatialStats"></div></section><section class="panel"><div class="panel-head"><h2>条件別の比較</h2><select id="compareBy" aria-label="比較条件"><option value="player">GK別</option><option value="match">試合別</option><option value="period">前後半別</option><option value="side">左右サイド別</option><option value="delivery">供給方法別</option><option value="action">動作別</option><option value="pressure">競合別</option><option value="month">月別</option></select></div><div class="table-wrap" id="comparison"></div></section></section>
+</main>
+<footer class="app-footer"><span>GAIA / GOALKEEPER AERIAL INTERVENTION ANALYSIS</span><span>Manual coding · Local processing · Codebook v0.1</span></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<dialog id="helpDialog"><div class="dialog-head"><h2>GAIAの使い方</h2><button id="closeHelp">閉じる</button></div><ol><li>「MP4を選択」で端末内の試合映像を開きます。</li><li>試合名・選手名・ID・ピッチ寸法を設定します。試合やGKを変える際はIDも変えてください。</li><li>開始・終了をマークし、供給方法から順に記録します。</li><li>座標ステップでは該当する時刻へ映像を移動し、ピッチ上をクリック。マーカーはドラッグで修正できます。P1/P2、P3/P4の時刻はそれぞれ同期します。</li><li>会場座標のまま入力する場合は「180°反転」を設定。X・Y両軸を変換して自陣ゴールを左に揃えます。</li><li>介入後は原則5秒観測。守備側の保持・アウト・ゴール等で早期終了します。</li><li>確認画面から保存すると、分析マップと統計に反映されます。</li><li>JSONを定期的に書き出してください。再起動後は同じMP4を選び直します。</li></ol><p>Space 再生/停止、←/→ 約1コマ、Shift + ←/→ 5秒、T シーン開始/終了、1〜9 選択、Enter 次へ、Backspace 戻る、Esc 下書きを保存して最初のステップへ、⌘/Ctrl + S 下書き保存。</p><p>映像の再生はブラウザのコーデック対応に依存します。データは端末・ブラウザ・公開URLごとに保存されます。プライベートモードやブラウザデータ削除で失われる場合があります。同じURLの複数タブ同時編集は避けてください。</p><p>フレーム送りは目安です。精密なフレーム単位の検証、自動認識、KDE、信頼区間、分析者間一致度はこのMVPには含みません。</p></dialog>
+<dialog id="confirmDialog"><h2 id="confirmTitle"></h2><p id="confirmText"></p><div class="dialog-actions"><button id="confirmNo">キャンセル</button><button id="confirmYes" class="primary">実行</button></div></dialog>
+</body></html>
