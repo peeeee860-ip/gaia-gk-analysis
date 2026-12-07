@@ -41,6 +41,6 @@ export function deliveryCurve(a,b,value=0){
 export function bendAt(a,b,p){const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;return l2?curveBend((-(p.x-(a.x+b.x)/2)*dy+(p.y-(a.y+b.y)/2)*dx)/l2):0;}
 export function codingConnections(event){
  const p=event.coordinates??{},valid=x=>x&&!x.missing_reason&&Number.isFinite(x.x_m)&&Number.isFinite(x.y_m);
- const pairs=[['P1',event.codebook_version==='0.2'?'P6':'P4','delivery'],['P2','P3','displacement'],['P4','P5','post_intervention']];
+ const pairs=[['P1',event.codebook_version==='0.2'?'P6':'P4','delivery'],['P2',event.contact_status==='CONTACT'?'P4':'P3','displacement'],['P4','P5','post_intervention']];
  return pairs.filter(([a,b])=>valid(p[a])&&valid(p[b])).map(([from,to,kind])=>({from,to,kind}));
 }

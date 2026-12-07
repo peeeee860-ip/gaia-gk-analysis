@@ -1,4 +1,4 @@
-import {clone,uid,newEvent,validateBackup} from './core.js';
+import {clone,uid,newEvent,validateBackup} from './core.js?v=20261207-contact';
 export const WORKSPACE_VERSION='0.2';
 export const CATEGORIES=['A','B1','B2'];
 export function sessionContext(session,player) {

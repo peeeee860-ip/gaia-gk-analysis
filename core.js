@@ -2,7 +2,7 @@
 export const VERSION = '0.1';
 export const CONFIDENCE = {CLEAR:'明確', ESTIMATED:'推定を含む', UNKNOWN:'判定不能'};
 export const MISSING = {UNKNOWN:'判別不能',NOT_APPLICABLE:'該当なし',NOT_CODED:'未入力',VIDEO_UNAVAILABLE:'映像不足'};
-export const POINTS = {P1:'供給位置',P2:'GK初期位置',P3:'介入時の身体位置',P4:'ボール接触位置',P5:'介入後の到達位置',P6:'供給の最初の到達位置'};
+export const POINTS = {P1:'供給位置',P2:'GK初期位置',P3:'非接触の試行位置（身体）',P4:'GK介入位置（ボール接触）',P5:'介入後の到達位置',P6:'供給の最初の到達位置'};
 export const COLORS = {P1:'#0072B2',P2:'#9B6500',P3:'#00845A',P4:'#D13338',P5:'#7758B5',P6:'#AD387B'};
 export const BOOK = {
  delivery_type:{label:'ボールの供給方法',options:{OPEN_PLAY_CROSS:'オープンプレーのクロス',CORNER_KICK:'コーナーキック',FREE_KICK:'フリーキック',THROW_IN:'スローイン',DIRECT_SHOT:'サイドからの直接シュート',OTHER_KICK:'その他のキック',UNKNOWN:'判別不能'}},
@@ -91,7 +91,7 @@ export function steps(e) {
   if(e.gk_participation==='ATTEMPT') {
    if(e.supply_end_type==='GK_TOUCH'&&isPoint(e.coordinates.P6))a.push(category('gk_action'));else a.push(...['prior_touch','gk_action','contact_status'].map(category));
    if(e.gk_action==='CATCH'&&e.contact_status==='CONTACT')a.push(category('catch_completion'));
-   a.push(coord('P3'));
+   if(e.contact_status!=='CONTACT')a.push(coord('P3'));
    if(e.contact_status==='CONTACT'){if(!(e.supply_end_type==='GK_TOUCH'&&isPoint(e.coordinates.P6)))a.push(coord('P4'));if(!(e.gk_action==='CATCH'&&e.catch_completion==='SECURED'))a.push(coord('P5'),category('destination_type'));}
    a.push(category('pressure_status'));
   }
@@ -101,7 +101,7 @@ export function steps(e) {
  }
  const a=[{key:'scene',label:'シーンと試合情報',type:'scene'},...['delivery_type','delivery_height','delivery_trajectory'].filter(k=>!(k==='delivery_trajectory'&&e.delivery_type==='THROW_IN')).map(category),coord('P1'),coord('P2'),...['prior_touch','gk_action','contact_status'].map(category)];
  if(e.gk_action==='CATCH'&&e.contact_status==='CONTACT') a.push(category('catch_completion'));
- a.push(coord('P3'));
+ if(e.contact_status!=='CONTACT')a.push(coord('P3'));
  if(e.contact_status==='CONTACT') {a.push(coord('P4')); if(!(e.gk_action==='CATCH'&&e.catch_completion==='SECURED')) a.push(coord('P5'),category('destination_type'));}
  a.push(category('pressure_status'),category('immediate_outcome'));
  if(e.immediate_outcome==='OUT_OF_PLAY') a.push(category('restart_type'),category('restart_team'));
@@ -110,7 +110,8 @@ export function steps(e) {
 }
 const category=k=>({key:k,label:BOOK[k].label,type:'category'});
 const coord=k=>({key:k,label:POINTS[k],type:'coordinate'});
-export function times(e) {return {delivery:e.delivery_time_ms??e.coordinates.P1?.video_timestamp_ms,intervention:e.intervention_time_ms??e.coordinates.P3?.video_timestamp_ms,contact:e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):null,destination:e.destination_time_ms??e.coordinates.P5?.video_timestamp_ms,supply_end:e.supply_end_time_ms??e.coordinates.P6?.video_timestamp_ms};}
+export const interventionPoint=e=>e.contact_status==='CONTACT'?e.coordinates.P4:e.coordinates.P3;
+export function times(e) {return {delivery:e.delivery_time_ms??e.coordinates.P1?.video_timestamp_ms,intervention:e.intervention_time_ms??(e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):e.coordinates.P3?.video_timestamp_ms),contact:e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):null,destination:e.destination_time_ms??e.coordinates.P5?.video_timestamp_ms,supply_end:e.supply_end_time_ms??e.coordinates.P6?.video_timestamp_ms};}
 export function side(e) {const p=e.coordinates.P1;if(!isPoint(p))return 'UNKNOWN';const b=(e.context.pitch.width-40.32)/2; return p.y_m<b?'LEFT':p.y_m>e.context.pitch.width-b?'RIGHT':'OUTSIDE';}
 export function validate(e,events=[]) {
  const errors=[]; const add=s=>errors.push(s); const c=e.context;
@@ -165,7 +166,7 @@ export function validate(e,events=[]) {
 export const distance=(a,b)=>isPoint(a)&&isPoint(b)?Math.hypot(b.x_m-a.x_m,b.y_m-a.y_m):null;
 export function derived(e) {
  const p=e.coordinates,t=times(e); const dt=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>a?(b-a)/1000:null;
- const disp=distance(p.P2,p.P3), di=dt(t.delivery,t.intervention);
+ const disp=distance(p.P2,interventionPoint(e)), di=dt(t.delivery,t.intervention);
  return {starting_depth:isPoint(p.P2)?p.P2.x_m:null,contact_depth:e.contact_status==='CONTACT'&&isPoint(p.P4)?p.P4.x_m:null,gk_displacement:disp,punch_distance:e.gk_action==='PUNCH'&&e.contact_status==='CONTACT'?distance(p.P4,p.P5):null,deflection_distance:e.gk_action==='DEFLECTION'&&e.contact_status==='CONTACT'?distance(p.P4,p.P5):null,punch_direction:e.gk_action==='PUNCH'&&isPoint(p.P4)&&isPoint(p.P5)&&distance(p.P4,p.P5)>0?Math.atan2(p.P5.y_m-p.P4.y_m,p.P5.x_m-p.P4.x_m)*180/Math.PI:null,delivery_to_intervention:di,delivery_to_contact:dt(t.delivery,t.contact),contact_to_destination:dt(t.contact,t.destination),displacement_speed:di!==null&&disp!==null?disp/di:null};
 }
 export function quantile(values,q) {if(!values.length)return null;const s=[...values].sort((a,b)=>a-b),n=(s.length-1)*q;return s[Math.floor(n)]+(s[Math.ceil(n)]-s[Math.floor(n)])*(n%1);}

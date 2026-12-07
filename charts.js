@@ -1,4 +1,4 @@
-import * as C from './core.js';
+import * as C from './core.js?v=20261207-contact';
 const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 export const CHART_METRICS={deliveries:'記録供給数',attempts:'GK介入試行数',intervention:'記録供給に対するGK介入率',contact:'介入試行の接触成立率',catch:'キャッチ保持成立率',depth:'平均接触深度',punch:'平均パンチング距離'};
 export function chartValue(events,key){const m=C.metrics(events);if(key==='deliveries'||key==='attempts')return {value:m[key],unit:'件',detail:`記録供給 ${m.deliveries} / 介入試行 ${m.attempts}`,n:m[key]};
