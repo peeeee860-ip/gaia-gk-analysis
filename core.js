@@ -1,3 +1,4 @@
+import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=20261214-nextplay';
 // GAIA v0.1 — source data and derived calculations are kept separate.
 export const VERSION = '0.1';
 export const CONFIDENCE = {CLEAR:'明確', ESTIMATED:'推定を含む', UNKNOWN:'判定不能'};
@@ -8,25 +9,28 @@ export const BOOK = {
  delivery_type:{label:'ボールの供給方法',options:{OPEN_PLAY_CROSS:'オープンプレーのクロス',CORNER_KICK:'コーナーキック',FREE_KICK:'フリーキック',THROW_IN:'スローイン',DIRECT_SHOT:'サイドからの直接シュート',OTHER_KICK:'その他のキック',UNKNOWN:'判別不能'}},
  delivery_height:{label:'介入直前のボールの高さ',options:{HIGH_BALL:'高い球：肩より上',MID_HEIGHT:'中間：膝より上〜肩以下',GROUND_BALL:'グラウンダー：膝以下',UNKNOWN:'判別不能'}},
  delivery_trajectory:{label:'ボールの軌道',options:{INSWING:'インスイング',OUTSWING:'アウトスイング',STRAIGHT:'ストレート',OTHER:'その他',UNKNOWN:'判別不能',NOT_APPLICABLE:'該当なし'}},
- prior_touch:{label:'GK介入前の他選手の接触',options:{NONE:'なし',TEAMMATE:'味方の接触あり',OPPONENT:'相手の接触あり',BOTH:'両チームの接触あり',UNKNOWN:'判別不能'}},
- gk_action:{label:'GKの介入動作',options:{CATCH:'キャッチ',PUNCH:'パンチング',DEFLECTION:'ディフレクション',FOOT_CLEARANCE:'足によるクリア',OTHER:'その他',UNKNOWN:'判別不能'}},
+ prior_touch:{label:'GK介入前の他選手の接触',options:{NONE:'なし',TEAMMATE:'CHUOの接触あり',OPPONENT:'OPPONENTの接触あり',BOTH:'両チームの接触あり',UNKNOWN:'判別不能'}},
+ gk_action:{label:'GKの介入動作',options:{CATCH:'キャッチ',PUNCH:'パンチング',DEFLECTION:'はじく・そらす',FOOT_CLEARANCE:'足によるクリア',OTHER:'その他',UNKNOWN:'判別不能'}},
  contact_status:{label:'ボールへの接触',options:{CONTACT:'接触した',NO_CONTACT:'試みたが触れなかった',UNKNOWN:'判別不能'}},
  catch_completion:{label:'キャッチの保持成立',options:{SECURED:'保持成立',DROPPED:'触れたが保持できなかった',UNKNOWN:'判別不能'}},
  destination_type:{label:'到達地点の事象',options:{NEXT_TOUCH:'次の選手の接触',GK_RETOUCH:'GKの再接触',TOUCHLINE:'タッチライン通過',GOAL_LINE:'ゴールライン通過',STOPPED:'完全に静止',UNKNOWN:'判別不能'}},
- pressure_status:{label:'競合・干渉',options:{UNCONTESTED:'明確な競合なし',OPPONENT_CONTEST:'相手との競合',TEAMMATE_INTERFERENCE:'味方による物理的干渉',BOTH:'両方',UNKNOWN:'判別不能'}},
- immediate_outcome:{label:'介入直後の結果',options:{GK_POSSESSION:'GKが保持',TEAM_POSSESSION:'GK以外の味方が保持',OPPONENT_POSSESSION:'相手が保持',LOOSE_BALL:'ルーズボール',OUT_OF_PLAY:'アウトオブプレー',GOAL:'直接ゴール',UNKNOWN:'判別不能'}},
+ pressure_status:{label:'競合・干渉',options:{UNCONTESTED:'明確な競合なし',OPPONENT_CONTEST:'OPPONENTとの競合',TEAMMATE_INTERFERENCE:'CHUOによる物理的干渉',BOTH:'両方',UNKNOWN:'判別不能'}},
+ immediate_outcome:{label:'介入直後の結果',options:{GK_POSSESSION:'GKが保持',TEAM_POSSESSION:'GK以外のCHUOが保持',OPPONENT_POSSESSION:'OPPONENTが保持',LOOSE_BALL:'ルーズボール',OUT_OF_PLAY:'アウトオブプレー',GOAL:'直接ゴール',UNKNOWN:'判別不能'}},
  restart_type:{label:'再開方法',options:{CORNER_KICK:'コーナーキック',GOAL_KICK:'ゴールキック',THROW_IN:'スローイン',FREE_KICK:'フリーキック',KICK_OFF:'キックオフ',OTHER:'その他',UNKNOWN:'判別不能'}},
- restart_team:{label:'再開権',options:{OWN:'自チーム',OPPONENT:'相手チーム',NOT_APPLICABLE:'該当なし',UNKNOWN:'判別不能'}},
+ restart_team:{label:'再開権',options:{OWN:'CHUO',OPPONENT:'OPPONENT',NOT_APPLICABLE:'該当なし',UNKNOWN:'判別不能'}},
  attack_status:{label:'その後の攻撃状況',options:{ENDED:'攻撃終了',CONTINUED:'攻撃継続',UNKNOWN:'判別不能'}},
  shot_conceded:{label:'観測期間中のシュート',options:{YES:'あり',NO:'なし',UNKNOWN:'判別不能'}},
  goal_conceded:{label:'観測期間中の失点',options:{YES:'あり',NO:'なし',UNKNOWN:'判別不能'}},
  observation_complete:{label:'結果の観測',options:{COMPLETE:'観測完了',VIDEO_UNAVAILABLE:'映像不足'}},
 };
 export const SUPPLY_VERSION='0.2';
+export const NEXT_VERSION='0.3';
+export const isNextEvent=e=>e.codebook_version===NEXT_VERSION;
+export const outcomeDefinition=e=>isNextEvent(e)?'NEXT_PLAY_V1':'WINDOW_5S_V1';
 BOOK.gk_participation={label:'GKの介入',options:{ATTEMPT:'接触した・明確に接触を試みた',NONE:'介入・介入試行なし',UNKNOWN:'介入の有無を判別できない'}};
 BOOK.supply_scope={label:'中央へのボール供給',options:{CENTRAL_ENTRY:'中央の領域に入った',BLOCKED_BEFORE_ENTRY:'中央に入る前にブロックされた',OUTSIDE_CENTRAL:'中央の領域に入っていない',UNKNOWN:'中央への進入を判別できない'}};
-BOOK.supply_end_type={label:'供給の最初の到達事象',options:{GK_TOUCH:'GKの接触',TEAMMATE_TOUCH:'守備側フィールド選手の接触',OPPONENT_TOUCH:'相手選手の接触',TOUCHLINE:'タッチライン通過',GOAL_LINE:'ゴールライン通過',STOPPED:'完全に静止',UNKNOWN:'判別不能'}};
-export const isSupplyEvent=e=>e.codebook_version===SUPPLY_VERSION;
+BOOK.supply_end_type={label:'供給の最初の到達事象',options:{GK_TOUCH:'GKの接触',TEAMMATE_TOUCH:'CHUOフィールド選手の接触',OPPONENT_TOUCH:'OPPONENT選手の接触',TOUCHLINE:'タッチライン通過',GOAL_LINE:'ゴールライン通過',STOPPED:'完全に静止',UNKNOWN:'判別不能'}};
+export const isSupplyEvent=e=>[SUPPLY_VERSION,NEXT_VERSION].includes(e.codebook_version);
 export const inScope=e=>!isSupplyEvent(e)||e.supply_scope==='CENTRAL_ENTRY';
 export const hasAttempt=e=>!isSupplyEvent(e)||e.gk_participation==='ATTEMPT';
 export const observationStart=e=>hasAttempt(e)?times(e).intervention:(e.supply_end_time_ms??e.coordinates.P6?.video_timestamp_ms);
@@ -79,7 +83,7 @@ export function normalize(input) {
  if(e.immediate_outcome!=='OUT_OF_PLAY') {e.restart_type='NOT_APPLICABLE';e.restart_team='NOT_APPLICABLE';}
  else {if(e.restart_type==='NOT_APPLICABLE') delete e.restart_type;if(e.restart_team==='NOT_APPLICABLE') delete e.restart_team;}
  for(const id of ['P4','P5']) if(e.coordinates[id]?.missing_reason) e.coordinates[id].video_timestamp_ms=null;
- return e;
+ return isNextEvent(e)?normalizePlays(e):e;
 }
 export function steps(e) {
  if(isSupplyEvent(e)) {
@@ -95,6 +99,7 @@ export function steps(e) {
    if(e.contact_status==='CONTACT'){if(!(e.supply_end_type==='GK_TOUCH'&&isPoint(e.coordinates.P6)))a.push(coord('P4'));if(!(e.gk_action==='CATCH'&&e.catch_completion==='SECURED'))a.push(coord('P5'),category('destination_type'));}
    a.push(category('pressure_status'));
   }
+  if(isNextEvent(e)){a.push({key:'plays',label:'次に起きたプレー',type:'plays'},{key:'review',label:'確認して保存',type:'review'});return a;}
   a.push({...category('immediate_outcome'),label:e.gk_participation==='ATTEMPT'?'介入直後の結果':'最初の到達直後の結果'});
   if(e.immediate_outcome==='OUT_OF_PLAY')a.push(category('restart_type'),category('restart_team'));
   a.push(...['attack_status','shot_conceded','goal_conceded','observation_complete'].map(category),{key:'observation',label:'観測終了時刻',type:'observation'},{key:'review',label:'確認して保存',type:'review'});return a;
@@ -122,7 +127,7 @@ export function validate(e,events=[]) {
  if(!e.video_id) add('MP4を読み込み、映像を紐付けてください。');
  if(!Number.isFinite(e.scene_start_ms)||!Number.isFinite(e.scene_end_ms)||e.scene_start_ms<0||e.scene_end_ms<=e.scene_start_ms) add('シーン終了は開始より後に指定してください。');
  for(const s of steps(e)) {
-  if(s.type==='category'&&!Object.hasOwn(BOOK[s.key].options,e[s.key])) add(`${s.label}を入力してください。`);
+  if(s.type==='category'&&!Object.hasOwn(optionsFor(e,s.key),e[s.key])) add(`${s.label}を入力してください。`);
   if(s.type==='coordinate' && (!e.coordinates[s.key]||e.coordinates[s.key].missing_reason==='NOT_CODED')) add(`${s.label}を入力するか、欠損理由を選んでください。`);
  }
  for(const [id,p] of Object.entries(e.coordinates)) {
@@ -141,12 +146,13 @@ export function validate(e,events=[]) {
  if(isPoint(e.coordinates.P1)&&e.coordinates.P1.x_m>c.pitch.length/2)add('供給位置は自陣ハーフコート内に指定してください。相手陣からのロングボールは対象外です。');
  if(side(e)==='OUTSIDE')add('供給位置はサイドレーン内に指定してください（境界線上は対象外）。');
  if(e.delivery_type==='THROW_IN'&&isPoint(e.coordinates.P1)&&Math.min(e.coordinates.P1.y_m,Math.abs(c.pitch.width-e.coordinates.P1.y_m))>0.01)add('スローインの供給位置はタッチライン上に指定してください。');
- if(e.gk_action==='CATCH'&&e.catch_completion==='SECURED'&&e.immediate_outcome!=='GK_POSSESSION') add('保持成立キャッチの直後結果は「GKが保持」です。');
+ if(!isNextEvent(e)&&e.gk_action==='CATCH'&&e.catch_completion==='SECURED'&&e.immediate_outcome!=='GK_POSSESSION') add('保持成立キャッチの直後結果は「GKが保持」です。');
  if(e.immediate_outcome==='GK_POSSESSION'&&e.contact_status==='NO_CONTACT')add('接触なしとGK保持は両立しません。');
- if(e.immediate_outcome==='GOAL'&&(e.goal_conceded!=='YES'||e.shot_conceded!=='YES'))add('直接ゴールの場合はシュート・失点を「あり」にしてください。');
- if(e.goal_conceded==='YES'&&e.shot_conceded==='NO')add('失点ありの場合はシュートなしにできません。');
+ if(!isNextEvent(e)&&e.immediate_outcome==='GOAL'&&e.goal_conceded!=='YES')add('ゴールの場合は失点を「あり」にしてください。');
+
  const observationBase=observationStart(e);
- if(inScope(e)) {
+ if(isNextEvent(e)&&inScope(e))errors.push(...validatePlays(e));
+ if(inScope(e)&&!isNextEvent(e)) {
   if(!Number.isFinite(e.observation_end_ms)||!Number.isFinite(observationBase)||e.observation_end_ms<observationBase||e.observation_end_ms>e.scene_end_ms||e.observation_end_ms>observationBase+5000)add('観測終了は介入（非介入時は最初の到達）から5秒以内かつシーン内に指定してください。');
   if(e.observation_complete==='COMPLETE'&&e.attack_status==='CONTINUED'&&Number.isFinite(observationBase)&&e.observation_end_ms<observationBase+5000)add('攻撃継続の観測完了には介入・到達後5秒の映像が必要です。');
  }
@@ -167,42 +173,51 @@ export const distance=(a,b)=>isPoint(a)&&isPoint(b)?Math.hypot(b.x_m-a.x_m,b.y_m
 export function derived(e) {
  const p=e.coordinates,t=times(e); const dt=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>a?(b-a)/1000:null;
  const disp=distance(p.P2,interventionPoint(e)), di=dt(t.delivery,t.intervention);
- return {starting_depth:isPoint(p.P2)?p.P2.x_m:null,contact_depth:e.contact_status==='CONTACT'&&isPoint(p.P4)?p.P4.x_m:null,gk_displacement:disp,punch_distance:e.gk_action==='PUNCH'&&e.contact_status==='CONTACT'?distance(p.P4,p.P5):null,deflection_distance:e.gk_action==='DEFLECTION'&&e.contact_status==='CONTACT'?distance(p.P4,p.P5):null,punch_direction:e.gk_action==='PUNCH'&&isPoint(p.P4)&&isPoint(p.P5)&&distance(p.P4,p.P5)>0?Math.atan2(p.P5.y_m-p.P4.y_m,p.P5.x_m-p.P4.x_m)*180/Math.PI:null,delivery_to_intervention:di,delivery_to_contact:dt(t.delivery,t.contact),contact_to_destination:dt(t.contact,t.destination),displacement_speed:di!==null&&disp!==null?disp/di:null};
+ return {starting_depth:isPoint(p.P2)?p.P2.x_m:null,contact_depth:e.contact_status==='CONTACT'&&isPoint(p.P4)?p.P4.x_m:null,gk_displacement:disp,contact_gap:e.contact_status==='CONTACT'?distance(p.P2,p.P4):null,failed_gap:e.contact_status==='NO_CONTACT'?distance(p.P2,p.P3):null,punch_distance:e.gk_action==='PUNCH'&&e.contact_status==='CONTACT'?distance(p.P4,p.P5):null,deflection_distance:e.gk_action==='DEFLECTION'&&e.contact_status==='CONTACT'?distance(p.P4,p.P5):null,punch_direction:e.gk_action==='PUNCH'&&isPoint(p.P4)&&isPoint(p.P5)&&distance(p.P4,p.P5)>0?Math.atan2(p.P5.y_m-p.P4.y_m,p.P5.x_m-p.P4.x_m)*180/Math.PI:null,delivery_to_intervention:di,delivery_to_contact:dt(t.delivery,t.contact),contact_to_destination:dt(t.contact,t.destination),displacement_speed:di!==null&&disp!==null?disp/di:null};
 }
 export function quantile(values,q) {if(!values.length)return null;const s=[...values].sort((a,b)=>a-b),n=(s.length-1)*q;return s[Math.floor(n)]+(s[Math.ceil(n)]-s[Math.floor(n)])*(n%1);}
-export function describe(values,total=values.length) {const a=values.filter(Number.isFinite),n=a.length,mean=n?a.reduce((s,v)=>s+v,0)/n:null;return {n,missing:total-n,mean,median:quantile(a,.5),sd:n>1?Math.sqrt(a.reduce((s,v)=>s+(v-mean)**2,0)/(n-1)):null,min:n?Math.min(...a):null,max:n?Math.max(...a):null,q1:quantile(a,.25),q3:quantile(a,.75),p90:quantile(a,.9),iqr:n?quantile(a,.75)-quantile(a,.25):null};}
+export function describe(values,total=values.length) {const a=values.filter(Number.isFinite),n=a.length,mean=n?a.reduce((s,v)=>s+v,0)/n:null;return {n,missing:total-n,total:n?a.reduce((s,v)=>s+v,0):null,mean,median:quantile(a,.5),sd:n>1?Math.sqrt(a.reduce((s,v)=>s+(v-mean)**2,0)/(n-1)):null,min:n?Math.min(...a):null,max:n?Math.max(...a):null,q1:quantile(a,.25),q3:quantile(a,.75),p90:quantile(a,.9),iqr:n?quantile(a,.75)-quantile(a,.25):null};}
 export function metrics(events) {
  const deliveries=events.filter(e=>e.coding_status==='COMPLETE'&&inScope(e));
  const a=deliveries.filter(hasAttempt), count=fn=>a.filter(fn).length;
  const rate=(scope,known,yes)=>{const s=a.filter(scope),valid=s.filter(known),num=valid.filter(yes).length;return {numerator:num,denominator:valid.length,missing:s.length-valid.length,value:valid.length?num/valid.length:null};};
  const contact=e=>e.contact_status==='CONTACT',knownContact=e=>['CONTACT','NO_CONTACT'].includes(e.contact_status),all=()=>true;
- const rates={contact:rate(all,knownContact,contact),secured_share:rate(contact,all,e=>e.catch_completion==='SECURED'),catch_completion:rate(e=>e.gk_action==='CATCH',e=>['SECURED','DROPPED','MISSED'].includes(e.catch_completion),e=>e.catch_completion==='SECURED'),punch_share:rate(contact,all,e=>e.gk_action==='PUNCH'),punch_contact:rate(e=>e.gk_action==='PUNCH',knownContact,contact),team_possession:rate(all,e=>e.immediate_outcome!=='UNKNOWN',e=>['GK_POSSESSION','TEAM_POSSESSION'].includes(e.immediate_outcome)),shot:rate(all,e=>['YES','NO'].includes(e.shot_conceded),e=>e.shot_conceded==='YES'),goal:rate(all,e=>['YES','NO'].includes(e.goal_conceded),e=>e.goal_conceded==='YES')};
+ const rates={contact:rate(all,knownContact,contact),secured_share:rate(contact,all,e=>e.catch_completion==='SECURED'),catch_completion:rate(e=>e.gk_action==='CATCH',e=>['SECURED','DROPPED','MISSED'].includes(e.catch_completion),e=>e.catch_completion==='SECURED'),punch_share:rate(contact,all,e=>e.gk_action==='PUNCH'),punch_contact:rate(e=>e.gk_action==='PUNCH',knownContact,contact),team_possession:rate(e=>!isNextEvent(e),e=>['GK_POSSESSION','TEAM_POSSESSION','OPPONENT_POSSESSION','LOOSE_BALL','OUT_OF_PLAY','GOAL'].includes(e.immediate_outcome),e=>['GK_POSSESSION','TEAM_POSSESSION'].includes(e.immediate_outcome)),shot:rate(e=>!isNextEvent(e),e=>['YES','NO'].includes(e.shot_conceded),e=>e.shot_conceded==='YES'),goal:rate(e=>!isNextEvent(e),e=>['YES','NO'].includes(e.goal_conceded),e=>e.goal_conceded==='YES')};
  const d=a.map(derived),spatial={};
- for(const k of ['starting_depth','contact_depth','gk_displacement','punch_distance','deflection_distance','delivery_to_intervention','delivery_to_contact','contact_to_destination','displacement_speed']) {
-  const eligible=k==='punch_distance'?a.map((e,i)=>e.gk_action==='PUNCH'&&contact(e)?i:null).filter(i=>i!==null):k==='deflection_distance'?a.map((e,i)=>e.gk_action==='DEFLECTION'&&contact(e)?i:null).filter(i=>i!==null):k==='contact_to_destination'?a.map((e,i)=>contact(e)&&!(e.gk_action==='CATCH'&&e.catch_completion==='SECURED')?i:null).filter(i=>i!==null):k==='contact_depth'||k==='delivery_to_contact'?a.map((e,i)=>contact(e)?i:null).filter(i=>i!==null):a.map((_,i)=>i);
+ for(const k of ['starting_depth','contact_depth','gk_displacement','contact_gap','failed_gap','punch_distance','deflection_distance','delivery_to_intervention','delivery_to_contact','contact_to_destination','displacement_speed']) {
+  const eligible=k==='contact_gap'?a.map((e,i)=>contact(e)?i:null).filter(i=>i!==null):k==='failed_gap'?a.map((e,i)=>e.contact_status==='NO_CONTACT'?i:null).filter(i=>i!==null):k==='punch_distance'?a.map((e,i)=>e.gk_action==='PUNCH'&&contact(e)?i:null).filter(i=>i!==null):k==='deflection_distance'?a.map((e,i)=>e.gk_action==='DEFLECTION'&&contact(e)?i:null).filter(i=>i!==null):k==='contact_to_destination'?a.map((e,i)=>contact(e)&&!(e.gk_action==='CATCH'&&e.catch_completion==='SECURED')?i:null).filter(i=>i!==null):k==='contact_depth'||k==='delivery_to_contact'?a.map((e,i)=>contact(e)?i:null).filter(i=>i!==null):a.map((_,i)=>i);
   spatial[k]=describe(eligible.map(i=>d[i][k]),eligible.length);
  }
  const exhaustive=deliveries.filter(isSupplyEvent),known=exhaustive.filter(e=>['ATTEMPT','NONE'].includes(e.gk_participation)),numerator=known.filter(e=>e.gk_participation==='ATTEMPT').length;
  return {deliveries:deliveries.length,full_supply_count:exhaustive.length,non_interventions:exhaustive.filter(e=>e.gk_participation==='NONE').length,intervention_rate:{numerator,denominator:known.length,missing:exhaustive.length-known.length,legacy_excluded:deliveries.length-exhaustive.length,value:known.length?numerator/known.length:null},attempts:a.length,contacts:count(contact),no_contacts:count(e=>e.contact_status==='NO_CONTACT'),catches_secured:count(e=>e.gk_action==='CATCH'&&e.catch_completion==='SECURED'),punches:count(e=>e.gk_action==='PUNCH'&&contact(e)),deflections:count(e=>e.gk_action==='DEFLECTION'&&contact(e)),rates,spatial};
 }
 export function filterEvents(events,f={}) {
- return events.filter(e=>(!f.player||e.context.goalkeeper_id===f.player)&&(!f.players?.length||f.players.includes(e.context.goalkeeper_id))&&(!f.category||e.context.category===f.category)&&(!f.gk_participation||(hasAttempt(e)?'ATTEMPT':e.gk_participation)===f.gk_participation)&&(!f.collection||(isSupplyEvent(e)?'ALL_SUPPLIES':'GK_ATTEMPTS_ONLY')===f.collection)&&(!f.match||e.context.match_id===f.match)&&(!f.period||e.period===f.period)&&(!f.action||e.gk_action===f.action)&&(!f.side||side(e)===f.side)&&(!f.delivery||e.delivery_type===f.delivery)&&(!f.trajectory||e.delivery_trajectory===f.trajectory)&&(!f.pressure||e.pressure_status===f.pressure)&&(!f.from||e.context.match_date>=f.from)&&(!f.to||e.context.match_date<=f.to)&&(!f.airOnly||e.delivery_height!=='GROUND_BALL')&&(!f.excludeShots||e.delivery_type!=='DIRECT_SHOT')&&(!f.search||[e.context.player_name,e.context.match_name,e.notes,e.event_id].join(' ').toLowerCase().includes(f.search.toLowerCase())));
+ return events.filter(e=>(!f.player||e.context.goalkeeper_id===f.player)&&(!f.players?.length||f.players.includes(e.context.goalkeeper_id))&&(!f.category||e.context.category===f.category)&&(!f.gk_participation||(hasAttempt(e)?'ATTEMPT':e.gk_participation)===f.gk_participation)&&(!f.collection||(isSupplyEvent(e)?'ALL_SUPPLIES':'GK_ATTEMPTS_ONLY')===f.collection)&&(!f.match||e.context.match_id===f.match)&&(!f.period||e.period===f.period)&&(!f.matches?.length||f.matches.includes(e.context.match_id))&&(!f.competition_kind||e.context.competition_kind===f.competition_kind)&&(!f.competition_id||e.context.competition_id===f.competition_id)&&(!f.match_stage||e.context.match_stage===f.match_stage)&&(!f.outcome_definition||outcomeDefinition(e)===f.outcome_definition)&&(!f.coverage||(e.context.recording_coverage??'UNKNOWN')===f.coverage)&&(!f.outcome||primaryOutcome(e).key===f.outcome)&&(!f.action||e.gk_action===f.action)&&(!f.side||side(e)===f.side)&&(!f.delivery||e.delivery_type===f.delivery)&&(!f.trajectory||e.delivery_trajectory===f.trajectory)&&(!f.pressure||e.pressure_status===f.pressure)&&(!f.from||e.context.match_date>=f.from)&&(!f.to||e.context.match_date<=f.to)&&(!f.airOnly||e.delivery_height!=='GROUND_BALL')&&(!f.excludeShots||e.delivery_type!=='DIRECT_SHOT')&&(!f.search||[e.context.player_name,e.context.match_name,e.notes,e.event_id].join(' ').toLowerCase().includes(f.search.toLowerCase())));
 }
 export function csv(rows) {if(!rows.length)return '\uFEFF';const keys=[...new Set(rows.flatMap(Object.keys))];const cell=v=>{let s=v==null?'':typeof v==='object'?JSON.stringify(v):String(v);if(/^[=+@\t\r]/.test(s)||(/^\-/.test(s)&&!Number.isFinite(Number(s))))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};return '\uFEFF'+[keys.map(cell).join(','),...rows.map(r=>keys.map(k=>cell(r[k])).join(','))].join('\r\n');}
-export function eventRows(events) {return events.map(e=>{const {coordinates,context,confidence,...r}=e;return {...r,session_id:context.session_id,category:context.category??'',match_id:context.match_id,goalkeeper_id:context.goalkeeper_id,player_name:context.player_name,match_name:context.match_name,match_date:context.match_date,pitch_length_m:context.pitch.length,pitch_width_m:context.pitch.width,collection_scope:isSupplyEvent(e)?'ALL_SUPPLIES':'GK_ATTEMPTS_ONLY',included:inScope(e),delivery_side:side(e),confidence:JSON.stringify(confidence),...derived(e)};});}
+export function eventRows(events) {return events.map(e=>{const {coordinates,context,confidence,...r}=e;return {...r,session_id:context.session_id,category:context.category??'',match_id:context.match_id,goalkeeper_id:context.goalkeeper_id,player_name:context.player_name,match_name:context.match_name,match_date:context.match_date,pitch_length_m:context.pitch.length,pitch_width_m:context.pitch.width,outcome_definition:outcomeDefinition(e),competition_kind:context.competition_kind,competition_id:context.competition_id,match_stage:context.match_stage,recording_coverage:context.recording_coverage,collection_scope:isSupplyEvent(e)?'ALL_SUPPLIES':'GK_ATTEMPTS_ONLY',included:inScope(e),delivery_side:side(e),confidence:JSON.stringify(confidence),...derived(e)};});}
 export function coordinateRows(events) {return events.flatMap(e=>Object.entries(e.coordinates).map(([id,p])=>({event_id:e.event_id,video_id:e.video_id,session_id:e.context.session_id,category:e.context.category??'',match_id:e.context.match_id,goalkeeper_id:e.context.goalkeeper_id,coordinate_type:id,...p})));}
-export function summaryRows(events,key) {return [...new Set(events.map(e=>e.context[key]))].map(id=>{const a=events.filter(e=>e.context[key]===id),m=metrics(a),out={[key]:id,name:key==='category'?(id||'未設定'):a[0].context[key==='match_id'?'match_name':'player_name'],deliveries:m.deliveries,non_interventions:m.non_interventions,attempts:m.attempts,contacts:m.contacts};for(const [k,v]of Object.entries(m.rates))for(const [j,n]of Object.entries(v))out[k+'_'+j]=n;for(const [k,v]of Object.entries(m.spatial))for(const [j,n]of Object.entries(v))out[k+'_'+j]=n;return out;});}
+export function summaryRows(events,key) {return [...new Set(events.map(e=>e.context[key]))].map(id=>{const a=events.filter(e=>e.context[key]===id),m=metrics(a),out={[key]:id,name:key==='category'?(id||'未設定'):a[0].context[key==='match_id'?'match_name':'player_name'],deliveries:m.deliveries,non_interventions:m.non_interventions,attempts:m.attempts,contacts:m.contacts,intervention_numerator:m.intervention_rate.numerator,intervention_denominator:m.intervention_rate.denominator,intervention_missing:m.intervention_rate.missing,intervention_rate:m.intervention_rate.value,next_play_records:a.filter(e=>e.coding_status==='COMPLETE'&&inScope(e)&&isNextEvent(e)).length,next_play_goals:a.filter(e=>e.coding_status==='COMPLETE'&&inScope(e)&&isNextEvent(e)&&primaryOutcome(e).key==='GOAL').length};for(const [k,v]of Object.entries(m.rates))for(const [j,n]of Object.entries(v))out[k+'_'+j]=n;for(const [k,v]of Object.entries(m.spatial).filter(([k])=>!['gk_displacement','displacement_speed'].includes(k)))for(const [j,n]of Object.entries(v))out[k+'_'+j]=n;return out;});}
 // Import is a replacement of the complete workspace, validated before touching storage.
 export function validateBackup(data) {
- if(!data||!['0.1','0.2'].includes(data.schema_version)||!Array.isArray(data.events)||!Array.isArray(data.videos)||!Array.isArray(data.revisions))throw Error('GAIA v0.1のバックアップJSONを指定してください。');
+ if(!data||!['0.1','0.2','0.3'].includes(data.schema_version)||!Array.isArray(data.events)||!Array.isArray(data.videos)||!Array.isArray(data.revisions))throw Error('GAIAのバックアップJSONを指定してください。');
  if(data.events.length>100000)throw Error('イベント数の上限を超えています。');
  const ids=new Set(),videoIds=new Set(data.videos.map(v=>v.video_id));
  if(videoIds.size!==data.videos.length)throw Error('映像IDが重複しています。');
  for(const e of data.events) {
-  if(!e?.event_id||ids.has(e.event_id)||!e.context?.pitch||!e.coordinates||!['DRAFT','COMPLETE'].includes(e.coding_status)||![VERSION,SUPPLY_VERSION].includes(e.codebook_version))throw Error('イベント形式またはIDが不正です。');ids.add(e.event_id);
+  if(!e?.event_id||ids.has(e.event_id)||!e.context?.pitch||!e.coordinates||!['DRAFT','COMPLETE'].includes(e.coding_status)||![VERSION,SUPPLY_VERSION,NEXT_VERSION].includes(e.codebook_version))throw Error('イベント形式またはIDが不正です。');ids.add(e.event_id);
   if(e.video_id&&!videoIds.has(e.video_id))throw Error('参照する映像メタデータがありません。');
   if(e.coding_status==='COMPLETE') {const issues=validate(e,data.events);if(issues.length)throw Error(`イベント ${e.event_id}：${issues[0]}`);}
  }
- if(data.draft&&(!data.draft.context?.pitch||!data.draft.coordinates||![VERSION,SUPPLY_VERSION].includes(data.draft.codebook_version)))throw Error('下書きの形式が不正です。');
+ if(data.draft&&(!data.draft.context?.pitch||!data.draft.coordinates||![VERSION,SUPPLY_VERSION,NEXT_VERSION].includes(data.draft.codebook_version)))throw Error('下書きの形式が不正です。');
  return clone(data);
 }
+
+export function optionsFor(e,key){
+ const options={...BOOK[key].options};
+ if(isNextEvent(e)&&['supply_end_type','destination_type'].includes(key))delete options.STOPPED;
+ return options;
+}
+BOOK.supply_scope={label:'サイドレーンから内側への供給',options:{CENTRAL_ENTRY:'内側の帯に届いた（進入した）',BLOCKED_BEFORE_ENTRY:'内側へ届く前にブロックされた',OUTSIDE_CENTRAL:'ブロック以外で内側に届かなかった',UNKNOWN:'判別不能'}};
+BOOK.supply_end_type.options.GOAL='ゴール';
+BOOK.destination_type.options.GOAL='ゴール';

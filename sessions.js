@@ -1,8 +1,8 @@
-import {clone,uid,newEvent,validateBackup} from './core.js?v=20261207-contact';
-export const WORKSPACE_VERSION='0.2';
+import {clone,uid,newEvent,validateBackup} from './core.js?v=20261214-nextplay';
+export const WORKSPACE_VERSION='0.3';
 export const CATEGORIES=['A','B1','B2'];
 export function sessionContext(session,player) {
- return {session_id:session.session_id,match_id:session.match_id,match_name:session.match_name,match_date:session.match_date,category:session.category??'',goalkeeper_id:player?.player_id??'',player_name:player?.player_name??'',team_name:session.category??'',opponent:session.opponent??'',competition:session.competition??'',venue:session.venue??'',season_id:session.season_id??'',annotator_id:session.annotator_id??'analyst-01',pitch:clone(session.pitch),match_clock_offset_ms:0};
+ return {session_id:session.session_id,match_id:session.match_id,match_name:session.match_name,match_date:session.match_date,category:session.category??'',goalkeeper_id:player?.player_id??'',player_name:player?.player_name??'',team_name:session.category??'',opponent:session.opponent??'',competition:session.competition??'',competition_kind:session.competition_kind??'',competition_id:session.competition_id??'',match_stage:session.match_stage??'',recording_coverage:session.recording_coverage??'UNKNOWN',venue:session.venue??'',season_id:session.season_id??'',annotator_id:session.annotator_id??'analyst-01',pitch:clone(session.pitch),match_clock_offset_ms:0};
 }
 export function validateSession(s,players) {
  const errors=[];
@@ -11,13 +11,17 @@ export function validateSession(s,players) {
  if(!(s.pitch?.length>=33&&s.pitch.length<=150&&s.pitch.width>=40.32&&s.pitch.width<=120))errors.push('ピッチ寸法を確認してください。');
  if(!Array.isArray(s.roster_ids)||!s.roster_ids.length)errors.push('この試合に登録するGKを1人以上選択してください。');
  else if(new Set(s.roster_ids).size!==s.roster_ids.length||s.roster_ids.some(id=>!players.some(p=>p.player_id===id&&p.player_name?.trim())))errors.push('登録GKが見つからないか重複しています。');
+ if(s.competition_kind&&!['LEAGUE','CUP','FRIENDLY','OTHER'].includes(s.competition_kind))errors.push('試合区分を確認してください。');
+ if(s.competition_id&&!(s.competition_id in COMPETITIONS))errors.push('大会を確認してください。');
+ if(s.competition_id&&s.competition_kind!=='CUP')errors.push('登録大会を選択した場合はカップ大会を指定してください。');
+ if(s.recording_coverage&&!['COMPLETE','PARTIAL','UNKNOWN'].includes(s.recording_coverage))errors.push('供給の記録範囲を確認してください。');
  return errors;
 }
 export function validateSessionEvent(event,sessions,players) {
  const s=sessions.find(x=>x.session_id===event.context.session_id);
  if(!s)return ['試合セッションを選択してください。'];
  const issues=[];
- if(event.codebook_version==='0.2'&&!CATEGORIES.includes(s.category))issues.push('試合セッションのカテゴリーを設定してください。');
+ if(['0.2','0.3'].includes(event.codebook_version)&&!CATEGORIES.includes(s.category))issues.push('試合セッションのカテゴリーを設定してください。');
  if(!s.roster_ids.includes(event.context.goalkeeper_id))issues.push('この試合に登録されているGKを選択してください。');
  if(!players.some(p=>p.player_id===event.context.goalkeeper_id))issues.push('選択したGKが登録されていません。');
  if(event.context.match_id!==s.match_id||event.context.category!==(s.category??'')||event.context.match_date!==s.match_date||event.context.pitch.length!==s.pitch.length||event.context.pitch.width!==s.pitch.width)issues.push('イベントの試合情報とセッションが一致しません。');
@@ -27,6 +31,7 @@ export function validateSessionEvent(event,sessions,players) {
 export function migrateWorkspace(input) {
  const data=clone(input);
  if(data.schema_version===WORKSPACE_VERSION)return data;
+ if(data.schema_version==='0.2'){data.schema_version=WORKSPACE_VERSION;return data;}
  if(data.schema_version!=='0.1')throw Error('対応していないバックアップの形式です。');
  data.sessions=[];data.players=[];data.session_drafts={};
  const eventList=[...data.events,...(data.draft?[data.draft]:[])],byMatch=new Map();
@@ -66,7 +71,7 @@ export function validateWorkspace(data) {
 export function makeSessionDraft(session,players,video=null,playerId=null) {
  const chosen=playerId??session.last_goalkeeper_id??(session.roster_ids.length===1?session.roster_ids[0]:null);
  const player=session.roster_ids.includes(chosen)?players.find(p=>p.player_id===chosen):null;
- return {...newEvent(sessionContext(session,player),video?.session_id===session.session_id?video:null),codebook_version:'0.2'};
+ return {...newEvent(sessionContext(session,player),video?.session_id===session.session_id?video:null),codebook_version:'0.3',outcome_definition:'NEXT_PLAY_V1',period:null,plays:[]};
 }
 export function applySessionUpdate(data,updated) {
  const s=data.sessions.find(s=>s.session_id===updated.session_id);if(!s)throw Error('試合が見つかりません。');
@@ -99,3 +104,8 @@ export function restoreEvent(workspace,id,revision){
  const item=structuredClone(deleted.before);item.updated_at=revision.changed_at;
  workspace.events.push(item);workspace.revisions.push({...revision,event_id:id,action:'RESTORE',before:null,after:structuredClone(item)});return item;
 }
+
+export const COMPETITIONS={EMPERORS_CUP:'天皇杯 JFA 全日本サッカー選手権大会',AMINO_VITAL:'「アミノバイタル®」カップ 関東大学サッカートーナメント大会',PRIME_MINISTER:'総理大臣杯 全日本大学サッカートーナメント',INTERCOLLEGE:'全日本大学サッカー選手権大会（インカレ）'};
+export const COMPETITION_KINDS={LEAGUE:'リーグ戦',CUP:'カップ大会',FRIENDLY:'練習試合',OTHER:'その他'};
+export const MATCH_STAGES={LEAGUE:'リーグ',GROUP:'グループステージ',KNOCKOUT:'ノックアウト',OTHER:'その他'};
+export const COVERAGE={COMPLETE:'試合全体の対象供給を記録済み',PARTIAL:'一部の時間・場面のみ',UNKNOWN:'未確認'};
