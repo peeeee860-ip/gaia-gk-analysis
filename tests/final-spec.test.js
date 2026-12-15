@@ -240,7 +240,7 @@ test('T31/T51: Pages uses an explicit runtime manifest and keeps the public iden
   const content=await readFile(new URL(file,root),'utf8');
   for(const ref of content.matchAll(/(?:from\s+|(?:src|href)=)['"]\.\/([\w-]+\.(?:js|css))(\?v=[\w-]+)?['"]/g)) {
    assert.ok(files.includes(ref[1]),file+' references '+ref[1]+' outside the Pages manifest');
-   assert.equal(ref[2],'?v=20261215-final');
+   assert.equal(ref[2],'?v=20261215-review-fixes');
   }
  }
  const pkg=JSON.parse(await readFile(new URL('package.json',root),'utf8'));
@@ -324,7 +324,7 @@ test('T14/T17/T50: aggregate direct goals by observed cause rather than inferrin
 
 test('T21/T46/T47: editing an off-target shot into an in-play block clears stale restart and requires a fresh decision',()=>{
  const event=plays(scope({supply_end_type:'OPPONENT_TOUCH'}),{
-  action:'SHOT',shot_result:'OFF_TARGET',restart_type:'GOAL_KICK',restart_team:'CHUO',
+  action:'SHOT',shot_result:'OFF_TARGET',shot_stoppage:'YES',out_boundary:'GOAL_LINE',restart_type:'GOAL_KICK',restart_team:'CHUO',
  });
  assertValid(event);
  editFinalPlay(event,0,'shot_result','BLOCKED');
@@ -359,4 +359,80 @@ test('T22/T42/T43: migrating a legacy backup containing only a deleted scene pre
  assert.deepEqual(current.revisions[0],old.revisions[0]);
  const serialized=JSON.parse(JSON.stringify(current));
  assert.deepEqual(readWorkspaceBackup(serialized),serialized);
+});
+
+test('Review 01: Play 2 CHUO clearance to an opponent corner is one action in JSON, CSV and restart counts',()=>{
+ const e=plays(punch(),{actor:'OPPONENT',action:'PASS',action_stoppage:'NO',attack_status:'CONTINUED'},{
+  kind:'TOUCH',actor:'CHUO',action:'CLEARANCE',time_ms:5500,action_stoppage:'YES',
+  out_boundary:'GOAL_LINE',restart_type:'CORNER_KICK',restart_team:'OPPONENT',
+ });
+ assertValid(e);
+ assert.equal(e.plays.length,2);
+ assert.equal(e.attack_status,'CONTINUED');
+ assert.equal(C.playRows([e])[1].restart_type,'CORNER_KICK');
+ assert.equal(C.playRows([e])[1].action_stoppage,'YES');
+ assert.deepEqual(observedResults([e]).restarts,{'CORNER_KICK / OPPONENT':1});
+ assert.deepEqual(readWorkspaceBackup(JSON.parse(JSON.stringify(workspace({events:[e]})))).events[0],e);
+});
+
+test('Review 01: an opponent pass that crosses the touchline terminates Play 1 without a duplicate OUT',()=>{
+ const e=plays(scope({supply_end_type:'OPPONENT_TOUCH'}),{
+  action:'PASS',action_stoppage:'YES',out_boundary:'TOUCHLINE',restart_team:'CHUO',
+ },{kind:'OUT',out_boundary:'TOUCHLINE',restart_team:'CHUO',time_ms:5000});
+ assertValid(e);
+ assert.equal(e.plays.length,1);
+ assert.equal(e.plays[0].kind,'TOUCH');
+ assert.equal(e.plays[0].restart_type,'THROW_IN');
+ assert.equal(e.attack_status,'ENDED');
+});
+
+test('Review 02: OFF_TARGET may remain in play or cross the touchline, and never infers a boundary',()=>{
+ const source=scope({supply_end_type:'OPPONENT_TOUCH'});
+ const shot={action:'SHOT',shot_result:'OFF_TARGET'};
+ const unknown=plays(source,{...shot,attack_status:'UNKNOWN'},more);
+ assert.ok(!('out_boundary' in unknown.plays[0]));
+ assert.ok(!('shot_stoppage' in unknown.plays[0]));
+ assert.ok(C.validate(unknown).some(x=>x.includes('シュート後の中断')));
+ const continued=plays(source,{...shot,shot_stoppage:'NO',attack_status:'CONTINUED'},more);
+ assertValid(continued);
+ assert.equal(continued.plays.length,2);
+ assert.deepEqual(observedResults([continued]).restarts,{});
+ const ended=plays(source,{...shot,shot_stoppage:'YES',out_boundary:'TOUCHLINE',restart_team:'OPPONENT'});
+ assertValid(ended);
+ assert.equal(ended.plays[0].restart_type,'THROW_IN');
+ assert.equal(ended.plays[0].out_boundary,'TOUCHLINE');
+ assert.equal(ended.plays.length,1);
+ const old=plays(source,{...shot,shot_stoppage:'YES',out_boundary:'GOAL_LINE',restart_type:'GOAL_KICK',restart_team:'CHUO'});
+ assert.deepEqual(readWorkspaceBackup(JSON.parse(JSON.stringify(workspace({events:[old]})))).events[0],old);
+});
+
+test('Review 03: confirmed GK touch requires contact for attempts, while stored unknowns remain readable',()=>{
+ const valid=complete(punch({gk_action:'CATCH',catch_completion:'SECURED'}));
+ assertValid(valid);
+ assert.deepEqual(valid.coordinates.P4,valid.coordinates.P6);
+ assert.equal(C.times(valid).contact,C.times(valid).supply_end);
+ const e=punch({contact_status:'UNKNOWN'});
+ const invalid=plays(e,{action:'DEFLECT',attack_status:'UNKNOWN'},{kind:'UNKNOWN'});
+ assert.ok(C.validate(invalid).some(x=>x.includes('接触成立')));
+ assert.deepEqual(readWorkspaceBackup(JSON.parse(JSON.stringify(workspace({events:[invalid]})))).events[0],invalid);
+ assert.ok(C.validate({...invalid,contact_status:'NO_CONTACT'}).some(x=>x.includes('接触成立')));
+ const incidental=plays(scope({supply_end_type:'GK_TOUCH',gk_participation:'UNKNOWN'}),{action:'DEFLECT',attack_status:'UNKNOWN'},{kind:'UNKNOWN'});
+ assertValid(incidental);
+ assert.ok(!incidental.coordinates.P4);
+});
+
+test('Review 04: version changes clear only incompatible result, collection and definition-specific filters',()=>{
+ const previous={codebook_version:'0.4',outcome_definition:C.FINAL_OUTCOME,collection:'ALL_SUPPLIES',
+  outcome:'CHUO_CONTROL',attack_status:'ENDED',trajectory_modified:'NO',delivery_height:'HIGH_BALL',category:'A'};
+ const older=C.compatibleFilters({...previous,codebook_version:'0.1'},previous.codebook_version);
+ assert.deepEqual(older,{codebook_version:'0.1',category:'A'});
+ assert.deepEqual(C.outcomeFilterOptions('0.1').map(([key])=>key),['WINDOW_5S_V1']);
+ const results=C.compatibleFilters({...older,codebook_version:'0.2',outcome_definition:'WINDOW_5S_V1',outcome:'TEAM_POSSESSION'},'0.1');
+ assert.equal(results.outcome_definition,'WINDOW_5S_V1');
+ assert.equal(results.outcome,'TEAM_POSSESSION');
+ const preset=C.compatibleFilters({codebook_version:'0.3',outcome_definition:C.FINAL_OUTCOME,collection:'GK_ATTEMPTS_ONLY'});
+ assert.deepEqual(preset,{codebook_version:'0.3'});
+ const newer=plays(scope(),secure);
+ const legacy={...newer,codebook_version:'0.3'};
+ assert.deepEqual(C.filterEvents([newer,legacy],{...preset,category:'A'}),[legacy]);
 });
