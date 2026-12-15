@@ -31,15 +31,17 @@ export function finalAnchor(event) {
 }
 
 const isGoal = play => play.kind === 'GOAL' || play.shot_result === 'GOAL';
-const isShotStoppage = play => play.action === 'SHOT' && play.shot_stoppage === 'YES';
-const isInterrupted = play => isGoal(play) || ['OUT', 'STOPPAGE'].includes(play.kind) || isShotStoppage(play);
+// Keep the existing shot field; other actions record their own observed interruption.
+export const actionStoppageKey = play => play.action === 'SHOT' ? 'shot_stoppage' : 'action_stoppage';
+export const hasActionStoppage = play => play.kind === 'TOUCH' && play[actionStoppageKey(play)] === 'YES';
+const isInterrupted = play => isGoal(play) || ['OUT', 'STOPPAGE'].includes(play.kind) || hasActionStoppage(play);
 const isUnavailable = play => play.kind === 'UNKNOWN';
 
 export function restartOptions(play) {
   if (isGoal(play)) return ['KICK_OFF'];
   if (play.out_boundary === 'TOUCHLINE') return ['THROW_IN'];
   if (play.out_boundary === 'GOAL_LINE') return ['GOAL_KICK', 'CORNER_KICK'];
-  if (play.kind === 'STOPPAGE' || isShotStoppage(play)) return ['FREE_KICK', 'OTHER', 'UNKNOWN'];
+  if (play.kind === 'STOPPAGE' || hasActionStoppage(play)) return ['FREE_KICK', 'OTHER', 'UNKNOWN'];
   return ['UNKNOWN'];
 }
 
@@ -74,10 +76,7 @@ function normalizePlay(play) {
     delete next.shot_result;
     delete next.shot_stoppage;
   }
-  if (next.shot_result === 'OFF_TARGET') {
-    next.shot_stoppage = 'YES';
-    next.out_boundary = 'GOAL_LINE';
-  }
+  if (next.kind !== 'TOUCH' || next.action === 'SHOT') delete next.action_stoppage;
   if (isGoal(next)) {
     delete next.shot_stoppage;
     delete next.out_boundary;
@@ -113,6 +112,7 @@ export function editFinalPlay(event, index, key, value) {
   }
   if (['kind', 'action', 'shot_result'].includes(key)) {
     delete play.shot_stoppage;
+    delete play.action_stoppage;
     delete play.out_boundary;
     delete play.restart_type;
     delete play.restart_team;
@@ -169,6 +169,9 @@ export function validateFinalPlays(event) {
       if (![...Object.values(ACTOR_FROM_ARRIVAL), 'UNKNOWN'].includes(play.actor) || !ACTIONS.includes(play.action)) {
         errors.push(at + '接触者とアクションを選択してください。');
       }
+      if (play.action !== 'SHOT' && play.action_stoppage != null && !['YES','NO','UNKNOWN'].includes(play.action_stoppage)) {
+        errors.push(at + 'アクション後の中断の有無を選択してください。');
+      }
       if (play.action === 'SHOT') {
         if (!SHOTS.includes(play.shot_result)) errors.push(at + 'シュート結果を選択してください。');
         if (play.shot_result !== 'GOAL' && !['YES','NO','UNKNOWN'].includes(play.shot_stoppage)) {
@@ -182,7 +185,7 @@ export function validateFinalPlays(event) {
         errors.push(at + '失点区分を選択してください。');
       }
     } else if (isInterrupted(play)) {
-      if ((play.kind === 'OUT' || isShotStoppage(play)) && !BOUNDARIES.includes(play.out_boundary)) {
+      if ((play.kind === 'OUT' || hasActionStoppage(play)) && !BOUNDARIES.includes(play.out_boundary)) {
         errors.push(at + '通過したラインまたは判別不能を選択してください。');
       }
       if (!restartOptions(play).includes(play.restart_type) || !TEAMS.includes(play.restart_team)) {
