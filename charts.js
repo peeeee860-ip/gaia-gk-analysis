@@ -1,4 +1,4 @@
-import * as C from './core.js?v=20261215-final';
+import * as C from './core.js?v=20261215-review-fixes';
 const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 export const CHART_METRICS={deliveries:'記録供給数',attempts:'GK介入試行数',intervention:'記録供給に対するGK介入率',contact:'介入試行の接触成立率',supply_contact:'供給当たり介入接触率',catch:'キャッチ保持成立率',depth:'平均接触深度',punch:'平均パンチング距離'};
 Object.assign(CHART_METRICS,{punch_total:'総パンチング到達距離',contact_gap:'平均 初期→ボール接触距離',contact_total:'総 初期→ボール接触距離',failed_gap:'平均 初期→非接触の身体距離'});

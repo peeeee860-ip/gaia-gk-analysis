@@ -1,7 +1,7 @@
-import { observedResults } from './final-plays.js?v=20261215-final';
-import * as C from './core.js?v=20261215-final';
-import * as P from './plays.js?v=20261215-final';
-import {pitchMarkup,MARKERS,deliveryCurve} from './pitch.js?v=20261215-final';
+import { observedResults } from './final-plays.js?v=20261215-review-fixes';
+import * as C from './core.js?v=20261215-review-fixes';
+import * as P from './plays.js?v=20261215-review-fixes';
+import {pitchMarkup,MARKERS,deliveryCurve} from './pitch.js?v=20261215-review-fixes';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number.isFinite(n)?n.toFixed(1):'—';
 const rate=r=>`${r.value==null?'—':fmt(r.value*100)+'%'} (${r.numerator}/${r.denominator}・不明 ${r.missing??0})`;
@@ -45,7 +45,7 @@ export function renderStudy(root,events,{openEvent}){
  <section class="panel"><h2>供給・接触エリアの連動表示</h2><div class="study-controls"><label>表示<select id="studyMode"><option value="supply">供給位置 → 対応する到達・接触</option><option value="contact">接触成立位置の件数</option><option value="failure">非接触の試行位置の件数</option><option value="rate">供給エリア別 接触成立数 / 判定済み試行数</option><option value="intervention">供給エリア別 介入試行数 / 判定済み供給数</option><option value="outcome">次プレー結果の色分け（新方式のみ）</option></select></label><label>区画<select id="studyResolution"><option value="coarse">7 × 5</option><option value="fine">14 × 10</option></select></label><label><input id="studyRegion" type="checkbox">接触点を囲む領域</label><button id="studyClear">区画の選択を解除</button></div><div class="study-maps"><div><h3 id="studyLeftTitle"></h3><div id="studyLeft"></div></div><div><h3>選択した記録の位置・軌道</h3><div id="studyRight"></div></div></div><p id="studyMapNote" class="fineprint"></p><div id="studyEvents" class="study-events"></div></section>
  <section class="panel"><h2>パンチングの方向変化</h2>${histogram(m.punches.map(punchAngle))}<p class="fineprint">供給→接触の直線と、接触→次の到達の直線の角度。0°は同じ方向、180°は反対方向。新定義は軌道変化なし、旧定義はprior_touch=NONEの記録のみ。角度有効 ${m.angles.n} / 算出不可 ${m.angles.missing}。曲線の接線や空中の三次元角度ではありません。</p></section>
  <section class="panel"><h2>左右差・スイング別</h2>${countsTable(a,'side','左右別')}${countsTable(a,'delivery_trajectory','スイング別')}<p class="fineprint">左右は自陣ゴールからピッチを見るGK基準です。スイング・サイドは上の共通フィルターで絞ると位置図にも反映されます。DF・相手・供給条件を調整していない値です。</p></section>
- <section class="panel"><h2>指標別比較</h2><div class="study-controls"><label>比較単位<select id="studyGroup"><option value="player">GK</option><option value="category">カテゴリー</option><option value="match">試合</option></select></label><label>並べ替え<select id="studySort">${Object.entries(SORTS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>選択指標の最小件数<input id="studyMin" type="number" min="0" step="1" value="0"></label></div><div id="studyRanking"></div><p class="fineprint">能力の総合順位ではありません。少数例では値が大きく変動します。試合数は記録のある試合数で、GKの出場数・出場時間ではありません。介入率は記録された全供給方式だけを分母にします。</p></section>`;
+ <section class="panel"><h2>指標別比較</h2><div class="study-controls"><label>比較単位<select id="studyGroup"><option value="player">GK</option><option value="category">カテゴリー</option><option value="match">試合</option></select></label><label>並べ替え<select id="studySort">${Object.entries(SORTS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>選択指標の最小件数<input id="studyMin" type="number" min="0" step="1" value="0"></label></div><div id="studyRanking"></div><p class="fineprint">能力の総合順位ではありません。少数例では値が大きく変動します。試合数は記録のある試合数で、GKの出場数・出場時間ではありません。介入率の分母は、GK非介入も含む記録方式で判定済みの抽出候補です。</p></section>`;
  for(const [id,key] of [['studyMode','mode'],['studyResolution','resolution'],['studySort','sort'],['studyGroup','group'],['studyMin','min']])root.querySelector('#'+id).value=old[key];root.querySelector('#studyRegion').checked=old.region;
  const draw=()=>{
   const mode=root.querySelector('#studyMode').value,fine=root.querySelector('#studyResolution').value==='fine',cols=fine?14:7,rows=fine?10:5;

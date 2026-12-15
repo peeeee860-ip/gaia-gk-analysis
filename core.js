@@ -1,7 +1,7 @@
-import { FINAL_VERSION, FINAL_OUTCOME, FINAL_OPTIONS, QUESTIONS, isFinalEvent, finalSteps, normalizeFinalCoding } from './final-book.js?v=20261215-final';
-import { normalizeFinalPlays, validateFinalPlays, observedResults } from './final-plays.js?v=20261215-final';
+import { FINAL_VERSION, FINAL_OUTCOME, FINAL_OPTIONS, QUESTIONS, isFinalEvent, finalSteps, normalizeFinalCoding } from './final-book.js?v=20261215-review-fixes';
+import { normalizeFinalPlays, validateFinalPlays, observedResults } from './final-plays.js?v=20261215-review-fixes';
 export { FINAL_VERSION, FINAL_OUTCOME, isFinalEvent };
-import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=20261215-final';
+import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=20261215-review-fixes';
 // GAIA v0.1 — source data and derived calculations are kept separate.
 export const VERSION = '0.1';
 export const CONFIDENCE = {CLEAR:'明確', ESTIMATED:'推定を含む', UNKNOWN:'判定不能'};
@@ -124,7 +124,7 @@ const coord=k=>({key:k,label:POINTS[k],type:'coordinate'});
 export const interventionPoint=e=>e.contact_status==='CONTACT'?e.coordinates.P4:e.coordinates.P3;
 export function times(e) {return {delivery:e.delivery_time_ms??e.coordinates.P1?.video_timestamp_ms,intervention:e.intervention_time_ms??(e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):e.coordinates.P3?.video_timestamp_ms),contact:e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):null,destination:e.destination_time_ms??e.coordinates.P5?.video_timestamp_ms,supply_end:e.supply_end_time_ms??e.coordinates.P6?.video_timestamp_ms};}
 export function side(e) {const p=e.coordinates.P1;if(!isPoint(p))return 'UNKNOWN';const b=(e.context.pitch.width-40.32)/2;const epsilon=isFinalEvent(e)?1e-7:0; return p.y_m<b-epsilon?'LEFT':p.y_m>e.context.pitch.width-b+epsilon?'RIGHT':'OUTSIDE';}
-export function validate(e,events=[]) {
+export function validate(e,events=[],{allowStoredGKUnknown=false}={}) {
  const errors=[]; const add=s=>errors.push(s); const c=e.context;const final=isFinalEvent(e);
  if(e.delivery_curve_bend!=null&&(!Number.isFinite(e.delivery_curve_bend)||Math.abs(e.delivery_curve_bend)>.5))add('軌道の曲がり具合を確認してください。');
  if(!c?.match_id?.trim()||!c?.goalkeeper_id?.trim()) add('試合ID・GK IDは必須です。');
@@ -176,7 +176,11 @@ export function validate(e,events=[]) {
    if(Number.isFinite(t.supply_end)&&Number.isFinite(t.delivery)&&t.supply_end<t.delivery)add('最初の有効な到達は供給以降です。');
    if(Number.isFinite(t.intervention)&&Number.isFinite(t.supply_end)&&t.intervention>t.supply_end)add('元の供給への介入試行は最初の有効な到達までです。');
    if(e.contact_status==='CONTACT'&&!['GK_TOUCH','UNKNOWN'].includes(e.supply_end_type))add('他選手の独立したプレーや中断の後の接触は、元の供給への直接介入には含めません。');
-   if(e.supply_end_type==='GK_TOUCH'&&(e.gk_participation==='NONE'||e.contact_status==='NO_CONTACT'))add('GKの接触が確認できる場合は、試行不明または試行ありの該当する接触結果を選択してください。');
+   if(e.supply_end_type==='GK_TOUCH'){
+    if(e.gk_participation==='NONE')add('GKの接触が確認できる場合は、試行ありまたは試行不明を選択してください。');
+    if(e.gk_participation==='ATTEMPT'&&e.contact_status!=='CONTACT'
+      &&!(allowStoredGKUnknown&&e.contact_status==='UNKNOWN'))add('最初の到達がGKの接触で試行ありの場合は、接触成立を選択してください。');
+   }
    errors.push(...validateFinalPlays(e));
   }
  }
@@ -212,6 +216,38 @@ export function metrics(events) {
  const known=exhaustive.filter(e=>['ATTEMPT','NONE'].includes(e.gk_participation)),numerator=known.filter(e=>e.gk_participation==='ATTEMPT').length;
  return {deliveries:deliveries.length,full_supply_count:exhaustive.length,non_interventions:exhaustive.filter(e=>e.gk_participation==='NONE').length,intervention_rate:{numerator,denominator:known.length,missing:exhaustive.length-known.length,legacy_excluded:deliveries.length-exhaustive.length,value:known.length?numerator/known.length:null},attempts:a.length,contacts:count(contact),no_contacts:count(e=>e.contact_status==='NO_CONTACT'),catches_secured:count(e=>e.gk_action==='CATCH'&&e.catch_completion==='SECURED'),punches:count(e=>e.gk_action==='PUNCH'&&contact(e)),deflections:count(e=>e.gk_action==='DEFLECTION'&&contact(e)),rates,spatial};
 }
+export const OUTCOME_FILTER_OPTIONS = [
+ [FINAL_OUTCOME,'最大2プレー'], ['NEXT_PLAY_V1','旧：次のプレー'], ['WINDOW_5S_V1','旧：5秒間の結果'],
+];
+export function outcomeFilterOptions(codebookVersion) {
+ if(!codebookVersion)return OUTCOME_FILTER_OPTIONS;
+ return OUTCOME_FILTER_OPTIONS.filter(([value])=>value===outcomeDefinition({codebook_version:codebookVersion}));
+}
+export function compatibleFilters(filters, previousVersion=filters.codebook_version) {
+ const result={...filters};
+ const version=filters.codebook_version;
+ if(!version)return result;
+ const definition=outcomeDefinition({codebook_version:version});
+ if(result.outcome_definition!==definition)delete result.outcome_definition;
+ if(previousVersion!==version){
+  delete result.delivery_height;
+  if(outcomeDefinition({codebook_version:previousVersion})!==definition){
+   delete result.outcome;
+   delete result.attack_status;
+  }
+ }
+ if(version!==FINAL_VERSION&&result.trajectory_modified!=='NOT_CODED')delete result.trajectory_modified;
+ if(version===NEXT_VERSION&&result.attack_status!=='NOT_CODED')delete result.attack_status;
+ if(version===VERSION){
+  if(result.collection==='ALL_SUPPLIES')delete result.collection;
+  if(result.gk_participation&&result.gk_participation!=='ATTEMPT')delete result.gk_participation;
+ }else if(result.collection==='GK_ATTEMPTS_ONLY')delete result.collection;
+ const legacyOnly=['GK_POSSESSION','TEAM_POSSESSION','OPPONENT_POSSESSION','LOOSE_BALL'];
+ const playOnly=['OTHER_GOAL','CHUO_CONTROL','CHUO_PLAY','OPPONENT_SHOT','OPPONENT_PLAY'];
+ const incompatible=definition==='WINDOW_5S_V1'?playOnly:legacyOnly;
+ if(incompatible.includes(result.outcome))delete result.outcome;
+ return result;
+}
 export function filterEvents(events,f={}) {
  return events.filter(e=>(!f.codebook_version||f.codebook_version===e.codebook_version)&&
   (!f.trajectory_modified||(e.trajectory_modified??'NOT_CODED')===f.trajectory_modified)&&
@@ -237,7 +273,7 @@ export function validateBackup(data) {
  for(const e of data.events) {
   if(!e?.event_id||ids.has(e.event_id)||!e.context?.pitch||!e.coordinates||!['DRAFT','COMPLETE'].includes(e.coding_status)||![VERSION,SUPPLY_VERSION,NEXT_VERSION,FINAL_VERSION].includes(e.codebook_version))throw Error('イベント形式またはIDが不正です。');ids.add(e.event_id);
   if(e.video_id&&!videoIds.has(e.video_id))throw Error('参照する映像メタデータがありません。');
-  if(e.coding_status==='COMPLETE') {const issues=validate(e,data.events);if(issues.length)throw Error(`イベント ${e.event_id}：${issues[0]}`);}
+  if(e.coding_status==='COMPLETE') {const issues=validate(e,data.events,{allowStoredGKUnknown:true});if(issues.length)throw Error(`イベント ${e.event_id}：${issues[0]}`);}
  }
  if(data.draft&&(!data.draft.context?.pitch||!data.draft.coordinates||![VERSION,SUPPLY_VERSION,NEXT_VERSION,FINAL_VERSION].includes(data.draft.codebook_version)))throw Error('下書きの形式が不正です。');
  return clone(data);
