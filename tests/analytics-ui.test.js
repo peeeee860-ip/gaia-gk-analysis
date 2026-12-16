@@ -5,7 +5,7 @@ import * as S from '../sessions.js';
 import {wilson95,tCritical95,student95,correlation,tukey,sharedBins} from '../statistics.js';
 import {METRICS,metricResult,groupEvents,outcomePath,outcomeFlow} from '../analytics-model.js';
 import {buildChart,displayValue,makeSankey} from '../analytic-figures.js';
-import {figureCsv} from '../analytic-workspaces.js';
+import {figureCsv,allRecordOverview,analysisDefinitionFilters} from '../analytic-workspaces.js';
 
 const near=(actual,expected,tolerance=1e-6)=>assert.ok(Math.abs(actual-expected)<tolerance,`${actual} differs from ${expected}`);
 
@@ -127,4 +127,22 @@ test('U18 time chart retains separate color series and pools same-day records wi
   ['2026-12-16','A',2,0.5],['2026-12-16','B1',1,1],['2026-12-18','B1',1,1],
  ]);
  assert.equal((chart.svg.match(/<polyline /g)??[]).length,2);
+});
+
+
+test('all-definition overview combines counts and keeps outcome-dependent filters scoped',()=>{
+ const all=analysisDefinitionFilters({codebook_version:'',category:'B2',from:'2026-04-01',delivery_height:'HIGH_BALL',attack_status:'ENDED',trajectory_modified:'YES',outcome:'GOAL',outcome_definition:'NEXT_TWO_PLAYS_V1'},C.FINAL_VERSION);
+ assert.deepEqual(all,{codebook_version:'',category:'B2',from:'2026-04-01'});
+ const entered=analysisDefinitionFilters({...all,codebook_version:'0.2'},'');
+ assert.equal(entered.codebook_version,'0.2');
+ assert.equal(entered.category,'B2');
+ const old=record('window',{codebook_version:'0.2'});
+ const newer=record('play',{codebook_version:'0.3',context:{...old.context,match_id:'another',match_name:'Round 2'}});
+ const html=allRecordOverview([old,newer],[{...session,match_id:'empty',match_name:'Round 10'}],[['0.3','Play'],['0.2','Window']]);
+ assert.match(html,/<span>全記録<\/span><strong>2<\/strong>/);
+ assert.match(html,/<span>試合セッション<\/span><strong>3<\/strong>/);
+ assert.match(html,/data-overview-definition="0\.3">Play/);
+ assert.match(html,/data-overview-definition="0\.2">Window/);
+ assert.match(html,/<td>Round 10<\/td>.*<td>0<\/td><td>0<\/td><td>0<\/td>/);
+ assert.match(html,/data-overview-match="another">Round 2/);
 });
