@@ -1,7 +1,7 @@
-import * as C from './core.js?v=20261216-analytics';
-import {punchAngle} from './analytics.js?v=20261216-analytics';
-import {isInterrupted,needsSecondPlay,observedResults} from './final-plays.js?v=20261216-analytics';
-import {wilson95,student95} from './statistics.js?v=20261216-analytics';
+import * as C from './core.js?v=20261216-all-records';
+import {punchAngle} from './analytics.js?v=20261216-all-records';
+import {isInterrupted,needsSecondPlay,observedResults} from './final-plays.js?v=20261216-all-records';
+import {wilson95,student95} from './statistics.js?v=20261216-all-records';
 
 const attempt = C.hasAttempt;
 const contact = e => attempt(e) && e.contact_status === 'CONTACT';

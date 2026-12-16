@@ -1,7 +1,7 @@
-import { observedResults } from './final-plays.js?v=20261216-analytics';
-import * as C from './core.js?v=20261216-analytics';
-import * as P from './plays.js?v=20261216-analytics';
-import {pitchMarkup,MARKERS,deliveryCurve} from './pitch.js?v=20261216-analytics';
+import { observedResults } from './final-plays.js?v=20261216-all-records';
+import * as C from './core.js?v=20261216-all-records';
+import * as P from './plays.js?v=20261216-all-records';
+import {pitchMarkup,MARKERS,deliveryCurve} from './pitch.js?v=20261216-all-records';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number.isFinite(n)?n.toFixed(1):'—';
 const rate=r=>`${r.value==null?'—':fmt(r.value*100)+'%'} (${r.numerator}/${r.denominator}・不明 ${r.missing??0})`;

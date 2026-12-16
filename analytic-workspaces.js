@@ -1,8 +1,8 @@
-import * as C from './core.js?v=20261216-analytics';
-import * as P from './plays.js?v=20261216-analytics';
-import {pitchMarkup,deliveryCurve} from './pitch.js?v=20261216-analytics';
-import {METRICS,metricResult,groupEvents,groupLabels,outcomeFlow} from './analytics-model.js?v=20261216-analytics';
-import {escape,number,displayValue,buildChart,makeSankey,groupColor} from './analytic-figures.js?v=20261216-analytics';
+import * as C from './core.js?v=20261216-all-records';
+import * as P from './plays.js?v=20261216-all-records';
+import {pitchMarkup,deliveryCurve} from './pitch.js?v=20261216-all-records';
+import {METRICS,metricResult,groupEvents,groupLabels,outcomeFlow} from './analytics-model.js?v=20261216-all-records';
+import {escape,number,displayValue,buildChart,makeSankey,groupColor} from './analytic-figures.js?v=20261216-all-records';
 
 export function figureCsv(rows, metadata={}) {
   return C.csv((rows.length?rows:[{}]).map(row=>({...metadata,...row})));
@@ -15,6 +15,53 @@ const settings=(values,labels=groupLabels)=>values.map(value=>[value,labels[valu
 const eventIds=items=>items.map(event=>event.event_id);
 const metricHelp=keys=>`<details class="metric-help"><summary>指標の定義</summary><dl>${keys.map(key=>`<dt>${METRICS[key].name}</dt><dd>${METRICS[key].definition}</dd>`).join('')}</dl></details>`;
 const metricCell=(key,r,ci=false)=>cell(displayValue(key,r.value),`<small>${r.denominator===null?'':r.numerator===null?`n=${r.n}`:`${r.numerator}/${r.denominator}`}${r.missing?' · 欠損 '+r.missing:''}${ci&&r.ci?`<span data-table-ci><br>95% CI ${displayValue(key,r.ci[0])}–${displayValue(key,r.ci[1])}</span>`:''}</small>`);
+const definitionOnlyFilters=['outcome_definition','outcome','delivery_height','attack_status','trajectory_modified'];
+
+export function analysisDefinitionFilters(filters, previousVersion=filters.codebook_version){
+  const version=filters.codebook_version;
+  if(['0.1','0.2','0.3',C.FINAL_VERSION].includes(version))return C.compatibleFilters(filters,previousVersion);
+  const compatible={...filters,codebook_version:''};
+  for(const key of definitionOnlyFilters)delete compatible[key];
+  return compatible;
+}
+
+export function allRecordOverview(events,sessions,definitions){
+  const matches=new Map(sessions.map(session=>[session.match_id,{
+    ...session,records:0,versions:new Map(),
+  }]));
+  const groups=new Map(definitions.map(([version])=>[version,[]]));
+  for(const event of events){
+    const {match_id:id}=event.context;
+    if(!matches.has(id))matches.set(id,{...event.context,records:0,versions:new Map()});
+    const match=matches.get(id),version=event.codebook_version;
+    match.records++;
+    match.versions.set(version,(match.versions.get(version)??0)+1);
+    groups.get(version).push(event);
+  }
+  const present=definitions.filter(([version])=>groups.get(version).length>0);
+  const first=panel('Recording Definitions',
+    '<p>完了・採用されたイベントの件数を合計しています。介入率と接触率は定義ごとの分母で表示します。</p>'+
+    table(['記録定義','記録件数','介入試行','介入率','接触率'],present.map(([version,label])=>{
+      const records=groups.get(version),metrics=C.metrics(records);
+      return `<tr><td><button class="text-button" data-overview-definition="${version}">${escape(label)} (${version})</button></td>${cell(records.length)}${cell(metrics.attempts)}${metricCell('intervention',metricResult('intervention',records,'mean',metrics))}${metricCell('contact',metricResult('contact',records,'mean',metrics))}</tr>`;
+    }).join('')));
+  const sorted=[...matches.values()].sort((a,b)=>(a.match_date??'').localeCompare(b.match_date??'')||
+    (a.match_name??'').localeCompare(b.match_name??'','ja',{numeric:true}));
+  const matchTable=panel('Match Records',table(['試合','日付','カテゴリー','合計',...present.map(([version])=>version)],sorted.map(match=>{
+    const label=escape(match.match_name);
+    const name=match.records?`<button class="text-button" data-overview-match="${escape(match.match_id)}">${label}</button>`:label;
+    return `<tr><td>${name}</td>${cell(match.match_date)}${cell(match.category||'—')}${cell(match.records)}${present.map(([version])=>cell(match.versions.get(version)??0)).join('')}</tr>`;
+  }).join('')));
+  const breakdown=(key,title)=>panel(title,table([key==='category'?'カテゴリー':'GK','合計',...present.map(([version])=>version)],
+    groupEvents(events,key).map(group=>{
+      const byVersion=new Map();
+      for(const event of group.events)byVersion.set(event.codebook_version,(byVersion.get(event.codebook_version)??0)+1);
+      return `<tr>${cell(group.label)}${cell(group.events.length)}${present.map(([version])=>cell(byVersion.get(version)??0)).join('')}</tr>`;
+    }).join('')));
+  return `<section class="summary-band"><div><span>全記録</span><strong>${events.length}</strong><small>表示条件に合う完了・採用イベント</small></div><div><span>試合セッション</span><strong>${matches.size}</strong><small>記録あり ${sorted.filter(match=>match.records).length}</small></div><div><span>記録定義</span><strong>${present.length}</strong><small>表示対象に含まれる方式</small></div></section>`+
+    matchTable+first+'<div class="overview-grid">'+breakdown('category','Category Records')+breakdown('player','GK Records')+'</div>';
+}
+
 const actions=['CATCH','PUNCH','DEFLECTION','OTHER'];
 const actionNames={CATCH:'Catch',PUNCH:'Punch',DEFLECTION:'Deflection',OTHER:'Other'};
 const chartNames={scatter:'Scatter',dot:'Dot',bar:'Bar',box:'Box',histogram:'Histogram',line:'Line'};

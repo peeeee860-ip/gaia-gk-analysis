@@ -1,14 +1,14 @@
-import {createWorkspaces,selectionMarkup,figureCsv} from './analytic-workspaces.js?v=20261216-analytics';
-import { canonicalPlayerId, planWorkspaceMerge, projectPlayers, readWorkspaceBackup } from './workspace-merge.js?v=20261216-analytics';
-import { validateFinalPlays } from './final-plays.js?v=20261216-analytics';
-import {renderStudy} from './analytics.js?v=20261216-analytics';
-import * as Plays from './plays.js?v=20261216-analytics';
-import {playForm,bindPlays} from './play-ui.js?v=20261216-analytics';
-import * as S from './sessions.js?v=20261216-analytics';
-import * as Charts from './charts.js?v=20261216-analytics';
-import {pitchMarkup,MARKERS,codingConnections,deliveryCurve,curveBend,bendAt} from './pitch.js?v=20261216-analytics';
-import * as C from './core.js?v=20261216-analytics';
-import * as Store from './storage.js?v=20261216-analytics';
+import {createWorkspaces,selectionMarkup,figureCsv,allRecordOverview,analysisDefinitionFilters} from './analytic-workspaces.js?v=20261216-all-records';
+import { canonicalPlayerId, planWorkspaceMerge, projectPlayers, readWorkspaceBackup } from './workspace-merge.js?v=20261216-all-records';
+import { validateFinalPlays } from './final-plays.js?v=20261216-all-records';
+import {renderStudy} from './analytics.js?v=20261216-all-records';
+import * as Plays from './plays.js?v=20261216-all-records';
+import {playForm,bindPlays} from './play-ui.js?v=20261216-all-records';
+import * as S from './sessions.js?v=20261216-all-records';
+import * as Charts from './charts.js?v=20261216-all-records';
+import {pitchMarkup,MARKERS,codingConnections,deliveryCurve,curveBend,bendAt} from './pitch.js?v=20261216-all-records';
+import * as C from './core.js?v=20261216-all-records';
+import * as Store from './storage.js?v=20261216-all-records';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):'N/A';
@@ -16,7 +16,7 @@ const time=ms=>{if(!Number.isFinite(ms))return '未指定';const s=Math.max(0,ms
 const iso=()=>new Date().toISOString();
 const defaultContext=()=>({match_id:'match-001',match_name:'',match_date:new Date().toLocaleDateString('sv-SE'),goalkeeper_id:'gk-001',player_name:'',team_name:'',opponent:'',competition:'',venue:'',season_id:'',squad_number:'',annotator_id:'analyst-01',pitch:{length:105,width:68},match_clock_offset_ms:0});
 let state={schema_version:S.WORKSPACE_VERSION,events:[],videos:[],revisions:[],sessions:[],players:[],session_drafts:{},active_session_id:null,context:defaultContext(),draft:null,step_key:'scene'};
-let view='sessions',stepKey='scene',mapMode='delivery',activeVideo=null,objectURL=null,ready=false,saveTimer=null,toastTimer=null,undo=[],redo=[],tagging=false,analysisFilter={codebook_version:C.FINAL_VERSION,excludeShots:true,airOnly:false},dbFilter={},storageOK=true,storageReadBlocked=false,saveGeneration=0;
+let view='sessions',stepKey='scene',mapMode='delivery',activeVideo=null,objectURL=null,ready=false,saveTimer=null,toastTimer=null,undo=[],redo=[],tagging=false,analysisFilter={codebook_version:'',excludeShots:true,airOnly:false},dbFilter={},storageOK=true,storageReadBlocked=false,saveGeneration=0;
 let activeAnalyticsTab='overview', selection=null, currentAnalysisEvents=[], dbPage=0, dbSort='date', dbDescending=true;
 const dbColumns=new Set(['date','gk','delivery','contact','status']);
 const workspaces=createWorkspaces({selectEvents:selectAnalyticsEvents,download,notify,getMetadata:()=>({
@@ -207,16 +207,23 @@ function switchView(name){view=name;for(const v of ['sessions','studio','databas
 function uniqueContext(key,name){const map=new Map();for(const x of state.events)map.set(x.context[key],x.context[name]);if(key==='goalkeeper_id'){map.clear();for(const p of state.players)if(canonicalPlayerId(state,p.player_id)===p.player_id)map.set(p.player_id,p.player_name);}if(key==='match_id')for(const s of state.sessions)map.set(s.match_id,s.match_name);return [...map.entries()];}
 function selectFilter(key,title,options,f){return `<label>${title}<select data-filter="${key}"><option value="">すべて</option>${options.map(([k,v])=>`<option value="${esc(k)}" ${f[key]===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;}
 function versionOptions(){return [[C.FINAL_VERSION,'最初の有効な到達・最大2プレー'],['0.3','旧：最初の接触・追加プレー任意'],['0.2','旧：供給を含む5秒方式'],['0.1','旧：介入場面のみ・5秒方式']];}
+const ALL_RECORDS_LABEL='全記録（定義横断）';
+let lastDetailDefinition=null;
 function renderFilters(where,f,isAnalysis){
  const compatible=C.compatibleFilters(f);
  for(const key of Object.keys(f))if(!Object.hasOwn(compatible,key))delete f[key];
- const options=key=>Object.entries(C.BOOK[key].options);$(where).innerHTML=(isAnalysis?`<label>記録定義<select data-filter="codebook_version">${versionOptions().map(([key,name])=>`<option value="${key}" ${f.codebook_version===key?'selected':''}>${name}</option>`).join('')}</select></label>`:selectFilter('codebook_version','記録定義',versionOptions(),f))+selectFilter('category','カテゴリー',S.CATEGORIES.map(c=>[c,c]),f)+selectFilter('gk_participation','GK介入',Object.entries(C.BOOK.gk_participation.options),f)+selectFilter('collection','収集定義',[['ALL_SUPPLIES','抽出候補を記録（GK非介入を含む）'],['GK_ATTEMPTS_ONLY','介入のみ収集（旧版）']],f)+(isAnalysis?`<label>GK（複数選択）<select data-filter="players" multiple size="3" aria-label="比較するGKを複数選択"><option value="" ${!f.players?.length?'selected':''}>すべて</option>${uniqueContext('goalkeeper_id','player_name').map(([id,name])=>`<option value="${esc(id)}" ${f.players?.includes(id)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:selectFilter('player','GK',uniqueContext('goalkeeper_id','player_name'),f))+(isAnalysis?`<label>試合（複数選択）<select data-filter="matches" multiple size="3"><option value="">すべて</option>${uniqueContext('match_id','match_name').map(([id,name])=>`<option value="${esc(id)}" ${f.matches?.includes(id)||f.match===id?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:selectFilter('match','試合',uniqueContext('match_id','match_name'),f))+selectFilter('competition_kind','試合区分',Object.entries(S.COMPETITION_KINDS),f)+selectFilter('competition_id','大会',Object.entries(S.COMPETITIONS),f)+selectFilter('match_stage','大会内の方式',Object.entries(S.MATCH_STAGES),f)+selectFilter('outcome_definition','結果の定義',C.outcomeFilterOptions(f.codebook_version),f)+selectFilter('trajectory_modified','偶発接触による軌道変化',[...options('trajectory_modified'),['NOT_CODED','未取得']],f)+selectFilter('contact_status','接触成否',[...options('contact_status'),['NOT_APPLICABLE','該当なし'],['NOT_CODED','未取得']],f)+selectFilter('attack_status','攻撃状況',[...options('attack_status'),['NOT_CODED','未取得']],f)+selectFilter('delivery_height',f.codebook_version===C.FINAL_VERSION?'供給軌道の最高点':'高さ（記録定義を確認）',Object.entries(C.optionsFor({codebook_version:f.codebook_version},'delivery_height')),f)+selectFilter('coverage','供給の記録範囲',Object.entries(S.COVERAGE),f)+selectFilter('outcome','結果',Object.entries(Plays.OUTCOMES),f)+selectFilter('action','GK動作',options('gk_action'),f)+selectFilter('side','供給サイド',[['LEFT','左'],['RIGHT','右'],['UNKNOWN','不明']],f)+selectFilter('delivery','供給方法',options('delivery_type'),f)+selectFilter('trajectory','ボールの軌道',options('delivery_trajectory'),f)+selectFilter('pressure','競合',options('pressure_status'),f)+`<label>開始日<input data-filter="from" type="date" value="${esc(f.from??'')}"></label><label>終了日<input data-filter="to" type="date" value="${esc(f.to??'')}"></label>${isAnalysis?`<label class="filter-check"><input data-filter="excludeShots" type="checkbox" ${f.excludeShots?'checked':''}>直接シュートを除外</label><label class="filter-check"><input data-filter="airOnly" type="checkbox" ${f.airOnly?'checked':''}>グラウンダーを除外</label>`:`<label>検索<input data-filter="search" value="${esc(f.search??'')}" placeholder="選手・試合・メモ"></label>`}<span class="filter-total">${(isAnalysis?currentAnalysisEvents:C.filterEvents(projectPlayers(state,state.events),f)).length} 件${isAnalysis?' / 完了イベント':''}</span>`;
+ const options=key=>Object.entries(C.BOOK[key].options);$(where).innerHTML=(isAnalysis?`<label>記録定義<select data-filter="codebook_version">${[['',ALL_RECORDS_LABEL],...versionOptions()].map(([key,name])=>`<option value="${key}" ${f.codebook_version===key?'selected':''}>${name}</option>`).join('')}</select></label>`:selectFilter('codebook_version','記録定義',versionOptions(),f))+selectFilter('category','カテゴリー',S.CATEGORIES.map(c=>[c,c]),f)+selectFilter('gk_participation','GK介入',Object.entries(C.BOOK.gk_participation.options),f)+selectFilter('collection','収集定義',[['ALL_SUPPLIES','抽出候補を記録（GK非介入を含む）'],['GK_ATTEMPTS_ONLY','介入のみ収集（旧版）']],f)+(isAnalysis?`<label>GK（複数選択）<select data-filter="players" multiple size="3" aria-label="比較するGKを複数選択"><option value="" ${!f.players?.length?'selected':''}>すべて</option>${uniqueContext('goalkeeper_id','player_name').map(([id,name])=>`<option value="${esc(id)}" ${f.players?.includes(id)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:selectFilter('player','GK',uniqueContext('goalkeeper_id','player_name'),f))+(isAnalysis?`<label>試合（複数選択）<select data-filter="matches" multiple size="3"><option value="">すべて</option>${uniqueContext('match_id','match_name').map(([id,name])=>`<option value="${esc(id)}" ${f.matches?.includes(id)||f.match===id?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:selectFilter('match','試合',uniqueContext('match_id','match_name'),f))+selectFilter('competition_kind','試合区分',Object.entries(S.COMPETITION_KINDS),f)+selectFilter('competition_id','大会',Object.entries(S.COMPETITIONS),f)+selectFilter('match_stage','大会内の方式',Object.entries(S.MATCH_STAGES),f)+selectFilter('outcome_definition','結果の定義',C.outcomeFilterOptions(f.codebook_version),f)+selectFilter('trajectory_modified','偶発接触による軌道変化',[...options('trajectory_modified'),['NOT_CODED','未取得']],f)+selectFilter('contact_status','接触成否',[...options('contact_status'),['NOT_APPLICABLE','該当なし'],['NOT_CODED','未取得']],f)+selectFilter('attack_status','攻撃状況',[...options('attack_status'),['NOT_CODED','未取得']],f)+selectFilter('delivery_height',f.codebook_version===C.FINAL_VERSION?'供給軌道の最高点':'高さ（記録定義を確認）',Object.entries(C.optionsFor({codebook_version:f.codebook_version},'delivery_height')),f)+selectFilter('coverage','供給の記録範囲',Object.entries(S.COVERAGE),f)+selectFilter('outcome','結果',Object.entries(Plays.OUTCOMES),f)+selectFilter('action','GK動作',options('gk_action'),f)+selectFilter('side','供給サイド',[['LEFT','左'],['RIGHT','右'],['UNKNOWN','不明']],f)+selectFilter('delivery','供給方法',options('delivery_type'),f)+selectFilter('trajectory','ボールの軌道',options('delivery_trajectory'),f)+selectFilter('pressure','競合',options('pressure_status'),f)+`<label>開始日<input data-filter="from" type="date" value="${esc(f.from??'')}"></label><label>終了日<input data-filter="to" type="date" value="${esc(f.to??'')}"></label>${isAnalysis?`<label class="filter-check"><input data-filter="excludeShots" type="checkbox" ${f.excludeShots?'checked':''}>直接シュートを除外</label><label class="filter-check"><input data-filter="airOnly" type="checkbox" ${f.airOnly?'checked':''}>グラウンダーを除外</label>`:`<label>検索<input data-filter="search" value="${esc(f.search??'')}" placeholder="選手・試合・メモ"></label>`}<span class="filter-total">${(isAnalysis?currentAnalysisEvents:C.filterEvents(projectPlayers(state,state.events),f)).length} 件${isAnalysis?' / 完了イベント':''}</span>`;
  if(isAnalysis){
   const root=$(where), original=[...root.children], primary=new Set(['codebook_version','category','players','matches','from','to']);
+  if(!f.codebook_version){
+   for(const key of ['outcome_definition','outcome','delivery_height','attack_status','trajectory_modified']){
+    root.querySelector(`[data-filter="${key}"]`).closest('label').remove();
+   }
+  }
   const more=document.createElement('details');more.className='more-filters';more.open=analysisMoreOpen;
   more.innerHTML='<summary>詳細フィルター</summary><div class="filters"></div>';
   more.ontoggle=()=>{if(more.isConnected)analysisMoreOpen=more.open;};
-  for(const label of original)if(!primary.has(label.querySelector('[data-filter]')?.dataset.filter))more.lastElementChild.append(label);
+  for(const label of original)if(label.parentElement===root&&!primary.has(label.querySelector('[data-filter]')?.dataset.filter))more.lastElementChild.append(label);
   const labels=Object.fromEntries([...root.querySelectorAll('label')].map(label=>[label.querySelector('[data-filter]').dataset.filter,label]));
   for(const key of primary)if(labels[key])root.append(labels[key]);
   const seasons=[...new Set(state.sessions.map(session=>session.season_id).filter(Boolean))].sort();
@@ -230,10 +237,13 @@ function renderFilters(where,f,isAnalysis){
   }).join('');
  }
  $(where).querySelectorAll('[data-filter]').forEach(el=>el.addEventListener('change',()=>{const previousVersion=f.codebook_version;if(el.dataset.filter==='matches')delete f.match;f[el.dataset.filter]=el.multiple?[...el.selectedOptions].map(o=>o.value).filter(Boolean):el.type==='checkbox'?el.checked:el.value;if(el.dataset.filter==='codebook_version'){
-  const compatible=C.compatibleFilters(f,previousVersion);
+  const compatible=isAnalysis?analysisDefinitionFilters(f,previousVersion):C.compatibleFilters(f,previousVersion);
   for(const key of Object.keys(f))if(!Object.hasOwn(compatible,key))delete f[key];
  }
- if(isAnalysis){$('#analysisPreset').value='';renderAnalytics();}else{dbPage=0;renderDatabase();}$(where).querySelector(`[data-filter="${el.dataset.filter}"]`)?.focus();}));}
+ if(isAnalysis){
+  if(el.dataset.filter==='codebook_version'&&!f.codebook_version)activeAnalyticsTab='overview';
+  $('#analysisPreset').value='';renderAnalytics();
+ }else{dbPage=0;renderDatabase();}$(where).querySelector(`[data-filter="${el.dataset.filter}"]`)?.focus();}));}
 const dbFields={
  date:['Time / Match',e=>e.context.match_date,e=>`${time(e.scene_start_ms)}<small>${esc(e.context.category||'—')} / ${esc(e.context.match_name)} · ${esc(e.context.match_date)}</small>`],
  gk:['GK',e=>e.context.player_name,e=>`${esc(e.context.player_name)}<small>${esc(e.context.goalkeeper_id)}</small>`],
@@ -257,7 +267,21 @@ const RATE_NAMES={supply_contact:'供給当たり介入接触率',contact:'接�
 const METRIC_NAMES={starting_depth:'GK初期深度 (m)',contact_depth:'接触深度 (m)',gk_displacement:'初期→接触・試行の距離 (m)',punch_distance:'パンチング直線距離 (m)',deflection_distance:'はじく・そらす直線距離 (m)',delivery_to_intervention:'供給→介入 (s)',delivery_to_contact:'供給→接触 (s)',contact_to_destination:'接触→到達 (s)',displacement_speed:'初期→接触・試行の距離/時間 (m/s)'};
 Object.assign(METRIC_NAMES,{contact_gap:'初期→ボール接触位置 (m)',failed_gap:'初期→非接触の身体位置 (m)'});
 const MAPS={delivery:'供給線・到達位置',intervention:'介入位置（接触）',displacement:'初期→接触・試行',punch:'パンチング方向',heatmap:'区画別接触件数',contact:'接触・非接触'};
-function analysisEvents(){return C.filterEvents(projectPlayers(state,state.events),analysisFilter).filter(x=>x.coding_status==='COMPLETE'&&C.inScope(x)&&(!analysisFilter.season||x.context.season_id===analysisFilter.season));}
+function analysisEvents(filters=analysisFilter){return C.filterEvents(projectPlayers(state,state.events),filters).filter(x=>x.coding_status==='COMPLETE'&&C.inScope(x)&&(!filters.season||x.context.season_id===filters.season));}
+function overviewSessions(){
+ const {category,match,matches,from,to,season,players,competition_kind,competition_id,match_stage,coverage}=analysisFilter;
+ return state.sessions.filter(s=>(!category||s.category===category)&&(!match||s.match_id===match)
+  &&(!matches?.length||matches.includes(s.match_id))&&(!from||s.match_date>=from)&&(!to||s.match_date<=to)
+  &&(!season||s.season_id===season)&&(!competition_kind||s.competition_kind===competition_kind)
+  &&(!competition_id||s.competition_id===competition_id)&&(!match_stage||s.match_stage===match_stage)
+  &&(!coverage||(s.recording_coverage??'UNKNOWN')===coverage)
+  &&(!players?.length||s.roster_ids.some(id=>players.includes(canonicalPlayerId(state,id)))));
+}
+function selectAnalysisDefinition(version){
+ analysisFilter=analysisDefinitionFilters({...analysisFilter,codebook_version:version},analysisFilter.codebook_version);
+ if(!version)activeAnalyticsTab='overview';
+}
+
 const pct=r=>r.value===null?'N/A':`${fmt(r.value*100,1)}%`;
 let analysisMoreOpen=false;
 function selectAnalyticsEvents(ids,label){
@@ -282,11 +306,21 @@ function setAnalyticsTab(tab,focus=false){
  }[activeAnalyticsTab];
  for(const id of outgoing)$('#'+id).replaceChildren();
  $(`[data-explorer-slot="${activeAnalyticsTab}"]`)?.replaceChildren();
- activeAnalyticsTab=tab;renderAnalytics(false);
+ activeAnalyticsTab=tab;
+ const needsDefinition=tab!=='overview'&&!analysisFilter.codebook_version;
+ if(needsDefinition){
+  const visibleVersions=new Set(currentAnalysisEvents.map(e=>e.codebook_version));
+  const recent=visibleVersions.has(lastDetailDefinition)?lastDetailDefinition:versionOptions().find(([v])=>visibleVersions.has(v))?.[0];
+  selectAnalysisDefinition(recent??C.FINAL_VERSION);
+ }
+ renderAnalytics(needsDefinition);
  if(focus)$(`#tab-${tab}`).focus();
 }
 function renderAnalytics(refresh=true){
- if(!versionOptions().some(([key])=>key===analysisFilter.codebook_version))analysisFilter.codebook_version=C.FINAL_VERSION;
+ analysisFilter=analysisDefinitionFilters(analysisFilter);
+ const version=analysisFilter.codebook_version;
+ if(version)lastDetailDefinition=version;
+ else activeAnalyticsTab='overview';
  const a=refresh?analysisEvents():currentAnalysisEvents;
  currentAnalysisEvents=a;
  if(refresh){
@@ -294,7 +328,7 @@ function renderAnalytics(refresh=true){
   const scope=filterDescription(a), coverage=Object.entries(Object.groupBy(a,x=>x.context.recording_coverage??'UNKNOWN')).map(([key,rows])=>`${S.COVERAGE[key]??key} ${rows.length}`).join(' / ');
   const unavailable=a.filter(x=>x.observation_complete==='VIDEO_UNAVAILABLE').length;
   const unclear=a.filter(x=>x.gk_participation==='UNKNOWN'||x.contact_status==='UNKNOWN').length;
-  $('#activeFilterNote').textContent=`記録 n=${a.length} · ${scope.filters} · 収集範囲 ${coverage||'—'} · 映像不足 ${unavailable} · 判別不能 ${unclear}`;
+  $('#activeFilterNote').textContent=`記録 n=${a.length} · ${version?'':'記録定義='+ALL_RECORDS_LABEL+' / '}${scope.filters} · 収集範囲 ${coverage||'—'} · 映像不足 ${unavailable} · 判別不能 ${unclear}`;
   if(selection){const ids=new Set(a.map(e=>e.event_id));selection.ids=selection.ids.filter(id=>ids.has(id));if(!selection.ids.length)selection=null;}
  }
  for(const b of $$('[data-analytics-tab]')){
@@ -302,7 +336,14 @@ function renderAnalytics(refresh=true){
   b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
   document.getElementById(b.getAttribute('aria-controls')).hidden=!on;
  }
- workspaces.render(activeAnalyticsTab,a,analysisFilter.codebook_version);
+ $('#trendChart').closest('section').hidden=!version;
+ if(!version){
+  const overview=$('#overviewContent');
+  overview.innerHTML=allRecordOverview(a,overviewSessions(),versionOptions());
+  renderSelection();
+  return;
+ }
+ workspaces.render(activeAnalyticsTab,a,version);
  if(activeAnalyticsTab==='spatial')renderAnalysisMap(a);
  if(activeAnalyticsTab==='comparison')renderComparison(a);
  if(['overview','technique','comparison'].includes(activeAnalyticsTab))renderCharts(a);
@@ -427,7 +468,7 @@ for(const [id,values]of [['sessionCompetitionKind',S.COMPETITION_KINDS],['sessio
 $('#sessionCompetitionId').onchange=()=>{const id=$('#sessionCompetitionId').value;if(id){$('#sessionCompetitionKind').value='CUP';$('#sessionCompetition').value=S.COMPETITIONS[id];}};
 $('#createSession').onclick=()=>showSessionDialog();$('#closeSessionDialog').onclick=()=>$('#sessionDialog').close();$('#sessionForm').onsubmit=submitSession;$('#sessionCategoryFilter').onchange=renderSessions;$('#sessionSearch').oninput=renderSessions;
 $('#chartMetric').innerHTML=Object.entries(Charts.CHART_METRICS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');$('#chartMetric').onchange=()=>renderCharts();$('#chartGroup').onchange=()=>renderCharts();$('#heatShade').onchange=renderAnalysisMap;
-document.addEventListener('click',ev=>{const button=ev.target.closest('button');if(!button)return;if(button.dataset.startSession)activateSession(button.dataset.startSession);if(button.dataset.editSession)showSessionDialog(button.dataset.editSession);if(button.dataset.sessionAnalysis){analysisFilter={codebook_version:C.FINAL_VERSION};analysisFilter.match=state.sessions.find(s=>s.session_id===button.dataset.sessionAnalysis)?.match_id??'';switchView('analytics');}});
+document.addEventListener('click',ev=>{const button=ev.target.closest('button');if(!button)return;if(button.dataset.startSession)activateSession(button.dataset.startSession);if(button.dataset.editSession)showSessionDialog(button.dataset.editSession);if(button.dataset.sessionAnalysis){analysisFilter={codebook_version:''};activeAnalyticsTab='overview';analysisFilter.match=state.sessions.find(s=>s.session_id===button.dataset.sessionAnalysis)?.match_id??'';switchView('analytics');}});
 
 // Delegated interactions survive panel redraws.
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.view)switchView(b.dataset.view);if(b.dataset.step)setStep(b.dataset.step);if(b.dataset.open)openEvent(b.dataset.open);if(b.dataset.delete)deleteEvent(b.dataset.delete);if(b.dataset.restore)restoreDeleted(b.dataset.restore);if(b.hasAttribute('data-show-deleted')){renderDeleted();$('#deletedDialog').showModal();}if(b.dataset.jump!==undefined){if(checkVideo())seek(+b.dataset.jump);}if(b.dataset.pointStep){const key=b.dataset.pointStep==='P4'&&C.isSupplyEvent(e())&&e().supply_end_type==='GK_TOUCH'?'P6':b.dataset.pointStep;if(currentSteps().some(s=>s.key===key))setStep(key);else notify('この座標は現在の接触条件では適用外です。');}if(b.dataset.map){mapMode=b.dataset.map;renderAnalysisMap();}if(b.dataset.mapEvent)inspectMapEvent(b.dataset.mapEvent);});
@@ -475,8 +516,23 @@ $('.analysis-tabs').onkeydown=event=>{
  const target=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
  setAnalyticsTab(tabs[target].dataset.analyticsTab,true);
 };
-$('#overviewContent').onclick=event=>{const key=event.target.closest('[data-go-tab]')?.dataset.goTab;if(key)setAnalyticsTab(key,true);};
-$('#analysisFilters').onclick=event=>{if(event.target.closest('[data-filter-reset]')){analysisFilter={codebook_version:C.FINAL_VERSION};$('#analysisPreset').value='';renderAnalytics();$('[data-filter-reset]').focus();}};
+$('#overviewContent').onclick=event=>{
+ const definition=event.target.closest('[data-overview-definition]');
+ if(definition){
+  selectAnalysisDefinition(definition.dataset.overviewDefinition);
+  renderAnalytics();
+  $('#analysisFilters [data-filter="codebook_version"]').focus();
+  return;
+ }
+ const match=event.target.closest('[data-overview-match]');
+ if(match){
+  selectAnalyticsEvents(currentAnalysisEvents.filter(e=>e.context.match_id===match.dataset.overviewMatch).map(e=>e.event_id),match.textContent.trim());
+  return;
+ }
+ const key=event.target.closest('[data-go-tab]')?.dataset.goTab;
+ if(key)setAnalyticsTab(key,true);
+};
+$('#analysisFilters').onclick=event=>{if(event.target.closest('[data-filter-reset]')){analysisFilter={codebook_version:''};activeAnalyticsTab='overview';$('#analysisPreset').value='';renderAnalytics();$('[data-filter-reset]').focus();}};
 $('#filterChips').onclick=event=>{const key=event.target.closest('[data-filter-clear]')?.dataset.filterClear;if(key){delete analysisFilter[key];if(key==='match')delete analysisFilter.matches;$('#analysisPreset').value='';renderAnalytics();$('#analysisFilters [data-filter]').focus();}};
 $('#selectionPanel').onclick=event=>{
  if(event.target.closest('[data-selection-clear]')){selection=null;renderSelection();$(`#tab-${activeAnalyticsTab}`).focus();}
@@ -514,9 +570,9 @@ async function boot(){try{const saved=await Store.load();if(saved){state=S.valid
  if(!state.draft)state.draft=C.newEvent(state.context,null);stepKey=state.step_key??'scene';renderAll();switchView('sessions');if(e().video_id){const meta=state.videos.find(v=>v.video_id===e().video_id);$('#videoName').textContent=`再リンク待ち：${meta?.file_name??'元のMP4'}`;}}
 boot();
 
-$('#analysisPreset').onchange=()=>{const v=$('#analysisPreset').value;if(!v)return;const codebook=analysisFilter.codebook_version||C.FINAL_VERSION;analysisFilter=v==='ALL'?{}:v==='A_LEAGUE'?{category:'A',competition_kind:'LEAGUE'}:v==='A_CUP'?{category:'A',competition_kind:'CUP'}:{category:v};analysisFilter.codebook_version=codebook;renderAnalytics();};
+$('#analysisPreset').onchange=()=>{const v=$('#analysisPreset').value;if(!v)return;const codebook=analysisFilter.codebook_version;analysisFilter=v==='ALL'?{}:v==='A_LEAGUE'?{category:'A',competition_kind:'LEAGUE'}:v==='A_CUP'?{category:'A',competition_kind:'CUP'}:{category:v};analysisFilter.codebook_version=codebook;renderAnalytics();};
 $('#saveAnalysisPreset').onclick=()=>{state.analysis_preset=C.clone(analysisFilter);dirty();notify('現在の集計条件を保存しました。');};
-$('#loadAnalysisPreset').onclick=()=>{if(!state.analysis_preset)return notify('保存した集計条件がありません。');analysisFilter={codebook_version:C.FINAL_VERSION,...C.clone(state.analysis_preset)};renderAnalytics();};
+$('#loadAnalysisPreset').onclick=()=>{if(!state.analysis_preset)return notify('保存した集計条件がありません。');analysisFilter={codebook_version:'',...C.clone(state.analysis_preset)};renderAnalytics();};
 
 const mergeDialog=$('#mergeBackupDialog');
 const mergeLabels={players:'GK',sessions:'試合',videos:'映像参照',events:'イベント',revisions:'修正履歴',session_drafts:'下書き'};

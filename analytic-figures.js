@@ -1,6 +1,6 @@
-import {METRICS,metricResult,groupEvents,groupOf,groupLabels} from './analytics-model.js?v=20261216-analytics';
-import {correlation,sharedBins,tukey} from './statistics.js?v=20261216-analytics';
-import {describe} from './core.js?v=20261216-analytics';
+import {METRICS,metricResult,groupEvents,groupOf,groupLabels} from './analytics-model.js?v=20261216-all-records';
+import {correlation,sharedBins,tukey} from './statistics.js?v=20261216-all-records';
+import {describe} from './core.js?v=20261216-all-records';
 
 export const escape = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const number = (value,precision=1) => Number.isFinite(value)?value.toFixed(precision):'—';
