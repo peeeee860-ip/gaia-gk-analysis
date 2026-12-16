@@ -240,7 +240,7 @@ test('T31/T51: Pages uses an explicit runtime manifest and keeps the public iden
   const content=await readFile(new URL(file,root),'utf8');
   for(const ref of content.matchAll(/(?:from\s+|(?:src|href)=)['"]\.\/([\w-]+\.(?:js|css))(\?v=[\w-]+)?['"]/g)) {
    assert.ok(files.includes(ref[1]),file+' references '+ref[1]+' outside the Pages manifest');
-   assert.equal(ref[2],'?v=20261216-analytics');
+   assert.equal(ref[2],'?v=20261216-all-records');
   }
  }
  const pkg=JSON.parse(await readFile(new URL('package.json',root),'utf8'));

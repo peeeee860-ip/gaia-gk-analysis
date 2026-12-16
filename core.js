@@ -1,7 +1,7 @@
-import { FINAL_VERSION, FINAL_OUTCOME, FINAL_OPTIONS, QUESTIONS, isFinalEvent, finalSteps, normalizeFinalCoding } from './final-book.js?v=20261216-analytics';
-import { normalizeFinalPlays, validateFinalPlays, observedResults } from './final-plays.js?v=20261216-analytics';
+import { FINAL_VERSION, FINAL_OUTCOME, FINAL_OPTIONS, QUESTIONS, isFinalEvent, finalSteps, normalizeFinalCoding } from './final-book.js?v=20261216-all-records';
+import { normalizeFinalPlays, validateFinalPlays, observedResults } from './final-plays.js?v=20261216-all-records';
 export { FINAL_VERSION, FINAL_OUTCOME, isFinalEvent };
-import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=20261216-analytics';
+import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=20261216-all-records';
 // GAIA v0.1 — source data and derived calculations are kept separate.
 export const VERSION = '0.1';
 export const CONFIDENCE = {CLEAR:'明確', ESTIMATED:'推定を含む', UNKNOWN:'判定不能'};
