@@ -34,7 +34,7 @@ const isGoal = play => play.kind === 'GOAL' || play.shot_result === 'GOAL';
 // Keep the existing shot field; other actions record their own observed interruption.
 export const actionStoppageKey = play => play.action === 'SHOT' ? 'shot_stoppage' : 'action_stoppage';
 export const hasActionStoppage = play => play.kind === 'TOUCH' && play[actionStoppageKey(play)] === 'YES';
-const isInterrupted = play => isGoal(play) || ['OUT', 'STOPPAGE'].includes(play.kind) || hasActionStoppage(play);
+export const isInterrupted = play => isGoal(play) || ['OUT', 'STOPPAGE'].includes(play.kind) || hasActionStoppage(play);
 const isUnavailable = play => play.kind === 'UNKNOWN';
 
 export function restartOptions(play) {

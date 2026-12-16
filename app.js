@@ -1,13 +1,14 @@
-import { canonicalPlayerId, planWorkspaceMerge, projectPlayers, readWorkspaceBackup } from './workspace-merge.js?v=20261215-review-fixes';
-import { validateFinalPlays } from './final-plays.js?v=20261215-review-fixes';
-import {renderStudy} from './analytics.js?v=20261215-review-fixes';
-import * as Plays from './plays.js?v=20261215-review-fixes';
-import {playForm,bindPlays} from './play-ui.js?v=20261215-review-fixes';
-import * as S from './sessions.js?v=20261215-review-fixes';
-import * as Charts from './charts.js?v=20261215-review-fixes';
-import {pitchMarkup,MARKERS,codingConnections,deliveryCurve,curveBend,bendAt} from './pitch.js?v=20261215-review-fixes';
-import * as C from './core.js?v=20261215-review-fixes';
-import * as Store from './storage.js?v=20261215-review-fixes';
+import {createWorkspaces,selectionMarkup,figureCsv} from './analytic-workspaces.js?v=20261216-analytics';
+import { canonicalPlayerId, planWorkspaceMerge, projectPlayers, readWorkspaceBackup } from './workspace-merge.js?v=20261216-analytics';
+import { validateFinalPlays } from './final-plays.js?v=20261216-analytics';
+import {renderStudy} from './analytics.js?v=20261216-analytics';
+import * as Plays from './plays.js?v=20261216-analytics';
+import {playForm,bindPlays} from './play-ui.js?v=20261216-analytics';
+import * as S from './sessions.js?v=20261216-analytics';
+import * as Charts from './charts.js?v=20261216-analytics';
+import {pitchMarkup,MARKERS,codingConnections,deliveryCurve,curveBend,bendAt} from './pitch.js?v=20261216-analytics';
+import * as C from './core.js?v=20261216-analytics';
+import * as Store from './storage.js?v=20261216-analytics';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):'N/A';
@@ -16,6 +17,11 @@ const iso=()=>new Date().toISOString();
 const defaultContext=()=>({match_id:'match-001',match_name:'',match_date:new Date().toLocaleDateString('sv-SE'),goalkeeper_id:'gk-001',player_name:'',team_name:'',opponent:'',competition:'',venue:'',season_id:'',squad_number:'',annotator_id:'analyst-01',pitch:{length:105,width:68},match_clock_offset_ms:0});
 let state={schema_version:S.WORKSPACE_VERSION,events:[],videos:[],revisions:[],sessions:[],players:[],session_drafts:{},active_session_id:null,context:defaultContext(),draft:null,step_key:'scene'};
 let view='sessions',stepKey='scene',mapMode='delivery',activeVideo=null,objectURL=null,ready=false,saveTimer=null,toastTimer=null,undo=[],redo=[],tagging=false,analysisFilter={codebook_version:C.FINAL_VERSION,excludeShots:true,airOnly:false},dbFilter={},storageOK=true,storageReadBlocked=false,saveGeneration=0;
+let activeAnalyticsTab='overview', selection=null, currentAnalysisEvents=[], dbPage=0, dbSort='date', dbDescending=true;
+const dbColumns=new Set(['date','gk','delivery','contact','status']);
+const workspaces=createWorkspaces({selectEvents:selectAnalyticsEvents,download,notify,getMetadata:()=>({
+ codebook_version:analysisFilter.codebook_version,outcome_definition:C.outcomeDefinition({codebook_version:analysisFilter.codebook_version}),filter_summary:filterDescription(currentAnalysisEvents).filters,scope_n:currentAnalysisEvents.length,
+})});
 let latestVideoTime=0,frameHandle=null;
 const video=$('#video');
 function notify(message,error=false){$('#toast').textContent=message;$('#toast').classList.toggle('error',error);$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,error?8000:4000);}
@@ -197,33 +203,124 @@ function renderDeleted(){const a=S.deletedEvents(state);$('#deletedList').innerH
 async function restoreDeleted(id){const previous=C.clone(state),item=S.restoreEvent(state,id,revisionMeta());if(!item)return;const issues=issuesFor(item);if(issues.length)item.coding_status='DRAFT';state.revisions.at(-1).after=C.clone(item);if(!await persist()){state=previous;renderAll();return;}renderAll();renderDeleted();notify(issues.length?'シーンを下書きとして復元しました。試合情報・入力内容を確認して保存してください。':'シーンを復元しました。');}
 
 function renderRecent(){const a=state.events.filter(x=>x.context.session_id===state.active_session_id).sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,8);$('#recentList').innerHTML=a.length?a.map((x,i)=>`<div class="recent-item"><span class="event-number">${String(state.events.indexOf(x)+1).padStart(2,'0')}</span><div class="details"><strong>${esc(x.context.player_name||'GK未設定')} / ${C.hasAttempt(x)?esc(C.label('gk_action',x.gk_action)):esc(C.label('gk_participation',x.gk_participation))}</strong><small>${time(x.scene_start_ms)} · ${esc(x.context.match_name||'試合未設定')}</small></div><span class="badge ${x.coding_status==='DRAFT'?'draft':''}">${!C.inScope(x)?'対象外・判定保留':x.coding_status==='COMPLETE'?'完了':'下書き'}</span><button data-open="${esc(x.event_id)}" class="small">開く</button><button data-delete="${esc(x.event_id)}" class="small danger">削除</button></div>`).join(''):'<div class="empty">まだイベントはありません。<br>映像を読み込み、最初のシーンをマークしましょう。</div>';$('#eventCount').textContent=state.events.length;}
-function switchView(name){view=name;for(const v of ['sessions','studio','database','analytics'])$(`#${v}View`).hidden=v!==name;$$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===name);b.setAttribute('aria-pressed',String(b.dataset.view===name));});$('#pageTitle').textContent={sessions:'試合セッション',studio:'コーディングスタジオ',database:'イベントデータベース',analytics:'GK介入の集計・空間分析'}[name];if(name==='sessions')renderSessions();if(name==='studio')renderAll();if(name==='database')renderDatabase();if(name==='analytics')renderAnalytics();}
+function switchView(name){view=name;for(const v of ['sessions','studio','database','analytics'])$(`#${v}View`).hidden=v!==name;$$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===name);b.setAttribute('aria-pressed',String(b.dataset.view===name));});$('#pageTitle').textContent={sessions:'Match Sessions',studio:'Coding Studio',database:'Event Database',analytics:'Analytics'}[name];if(name==='sessions')renderSessions();if(name==='studio')renderAll();if(name==='database')renderDatabase();if(name==='analytics')renderAnalytics();}
 function uniqueContext(key,name){const map=new Map();for(const x of state.events)map.set(x.context[key],x.context[name]);if(key==='goalkeeper_id'){map.clear();for(const p of state.players)if(canonicalPlayerId(state,p.player_id)===p.player_id)map.set(p.player_id,p.player_name);}if(key==='match_id')for(const s of state.sessions)map.set(s.match_id,s.match_name);return [...map.entries()];}
 function selectFilter(key,title,options,f){return `<label>${title}<select data-filter="${key}"><option value="">すべて</option>${options.map(([k,v])=>`<option value="${esc(k)}" ${f[key]===k?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;}
 function versionOptions(){return [[C.FINAL_VERSION,'最初の有効な到達・最大2プレー'],['0.3','旧：最初の接触・追加プレー任意'],['0.2','旧：供給を含む5秒方式'],['0.1','旧：介入場面のみ・5秒方式']];}
 function renderFilters(where,f,isAnalysis){
  const compatible=C.compatibleFilters(f);
  for(const key of Object.keys(f))if(!Object.hasOwn(compatible,key))delete f[key];
- const options=key=>Object.entries(C.BOOK[key].options);$(where).innerHTML=(isAnalysis?`<label>記録定義<select data-filter="codebook_version">${versionOptions().map(([key,name])=>`<option value="${key}" ${f.codebook_version===key?'selected':''}>${name}</option>`).join('')}</select></label>`:selectFilter('codebook_version','記録定義',versionOptions(),f))+selectFilter('category','カテゴリー',S.CATEGORIES.map(c=>[c,c]),f)+selectFilter('gk_participation','GK介入',Object.entries(C.BOOK.gk_participation.options),f)+selectFilter('collection','収集定義',[['ALL_SUPPLIES','抽出候補を記録（GK非介入を含む）'],['GK_ATTEMPTS_ONLY','介入のみ収集（旧版）']],f)+(isAnalysis?`<label>GK（複数選択）<select data-filter="players" multiple size="3" aria-label="比較するGKを複数選択"><option value="" ${!f.players?.length?'selected':''}>すべて</option>${uniqueContext('goalkeeper_id','player_name').map(([id,name])=>`<option value="${esc(id)}" ${f.players?.includes(id)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:selectFilter('player','GK',uniqueContext('goalkeeper_id','player_name'),f))+(isAnalysis?`<label>試合（複数選択）<select data-filter="matches" multiple size="3"><option value="">すべて</option>${uniqueContext('match_id','match_name').map(([id,name])=>`<option value="${esc(id)}" ${f.matches?.includes(id)||f.match===id?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:selectFilter('match','試合',uniqueContext('match_id','match_name'),f))+selectFilter('competition_kind','試合区分',Object.entries(S.COMPETITION_KINDS),f)+selectFilter('competition_id','大会',Object.entries(S.COMPETITIONS),f)+selectFilter('match_stage','大会内の方式',Object.entries(S.MATCH_STAGES),f)+selectFilter('outcome_definition','結果の定義',C.outcomeFilterOptions(f.codebook_version),f)+selectFilter('trajectory_modified','偶発接触による軌道変化',[...options('trajectory_modified'),['NOT_CODED','未取得']],f)+selectFilter('contact_status','接触成否',[...options('contact_status'),['NOT_APPLICABLE','該当なし'],['NOT_CODED','未取得']],f)+selectFilter('attack_status','攻撃状況',[...options('attack_status'),['NOT_CODED','未取得']],f)+selectFilter('delivery_height',f.codebook_version===C.FINAL_VERSION?'供給軌道の最高点':'高さ（記録定義を確認）',Object.entries(C.optionsFor({codebook_version:f.codebook_version},'delivery_height')),f)+selectFilter('coverage','供給の記録範囲',Object.entries(S.COVERAGE),f)+selectFilter('outcome','結果',Object.entries(Plays.OUTCOMES),f)+selectFilter('action','GK動作',options('gk_action'),f)+selectFilter('side','供給サイド',[['LEFT','左'],['RIGHT','右'],['UNKNOWN','不明']],f)+selectFilter('delivery','供給方法',options('delivery_type'),f)+selectFilter('trajectory','ボールの軌道',options('delivery_trajectory'),f)+selectFilter('pressure','競合',options('pressure_status'),f)+`<label>開始日<input data-filter="from" type="date" value="${esc(f.from??'')}"></label><label>終了日<input data-filter="to" type="date" value="${esc(f.to??'')}"></label>${isAnalysis?`<label class="filter-check"><input data-filter="excludeShots" type="checkbox" ${f.excludeShots?'checked':''}>直接シュートを除外</label><label class="filter-check"><input data-filter="airOnly" type="checkbox" ${f.airOnly?'checked':''}>グラウンダーを除外</label>`:`<label>検索<input data-filter="search" value="${esc(f.search??'')}" placeholder="選手・試合・メモ"></label>`}<span class="filter-total">${C.filterEvents(projectPlayers(state,state.events),f).filter(x=>!isAnalysis||x.coding_status==='COMPLETE'&&C.inScope(x)).length} 件${isAnalysis?' / 完了イベント':''}</span>`;
+ const options=key=>Object.entries(C.BOOK[key].options);$(where).innerHTML=(isAnalysis?`<label>記録定義<select data-filter="codebook_version">${versionOptions().map(([key,name])=>`<option value="${key}" ${f.codebook_version===key?'selected':''}>${name}</option>`).join('')}</select></label>`:selectFilter('codebook_version','記録定義',versionOptions(),f))+selectFilter('category','カテゴリー',S.CATEGORIES.map(c=>[c,c]),f)+selectFilter('gk_participation','GK介入',Object.entries(C.BOOK.gk_participation.options),f)+selectFilter('collection','収集定義',[['ALL_SUPPLIES','抽出候補を記録（GK非介入を含む）'],['GK_ATTEMPTS_ONLY','介入のみ収集（旧版）']],f)+(isAnalysis?`<label>GK（複数選択）<select data-filter="players" multiple size="3" aria-label="比較するGKを複数選択"><option value="" ${!f.players?.length?'selected':''}>すべて</option>${uniqueContext('goalkeeper_id','player_name').map(([id,name])=>`<option value="${esc(id)}" ${f.players?.includes(id)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:selectFilter('player','GK',uniqueContext('goalkeeper_id','player_name'),f))+(isAnalysis?`<label>試合（複数選択）<select data-filter="matches" multiple size="3"><option value="">すべて</option>${uniqueContext('match_id','match_name').map(([id,name])=>`<option value="${esc(id)}" ${f.matches?.includes(id)||f.match===id?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:selectFilter('match','試合',uniqueContext('match_id','match_name'),f))+selectFilter('competition_kind','試合区分',Object.entries(S.COMPETITION_KINDS),f)+selectFilter('competition_id','大会',Object.entries(S.COMPETITIONS),f)+selectFilter('match_stage','大会内の方式',Object.entries(S.MATCH_STAGES),f)+selectFilter('outcome_definition','結果の定義',C.outcomeFilterOptions(f.codebook_version),f)+selectFilter('trajectory_modified','偶発接触による軌道変化',[...options('trajectory_modified'),['NOT_CODED','未取得']],f)+selectFilter('contact_status','接触成否',[...options('contact_status'),['NOT_APPLICABLE','該当なし'],['NOT_CODED','未取得']],f)+selectFilter('attack_status','攻撃状況',[...options('attack_status'),['NOT_CODED','未取得']],f)+selectFilter('delivery_height',f.codebook_version===C.FINAL_VERSION?'供給軌道の最高点':'高さ（記録定義を確認）',Object.entries(C.optionsFor({codebook_version:f.codebook_version},'delivery_height')),f)+selectFilter('coverage','供給の記録範囲',Object.entries(S.COVERAGE),f)+selectFilter('outcome','結果',Object.entries(Plays.OUTCOMES),f)+selectFilter('action','GK動作',options('gk_action'),f)+selectFilter('side','供給サイド',[['LEFT','左'],['RIGHT','右'],['UNKNOWN','不明']],f)+selectFilter('delivery','供給方法',options('delivery_type'),f)+selectFilter('trajectory','ボールの軌道',options('delivery_trajectory'),f)+selectFilter('pressure','競合',options('pressure_status'),f)+`<label>開始日<input data-filter="from" type="date" value="${esc(f.from??'')}"></label><label>終了日<input data-filter="to" type="date" value="${esc(f.to??'')}"></label>${isAnalysis?`<label class="filter-check"><input data-filter="excludeShots" type="checkbox" ${f.excludeShots?'checked':''}>直接シュートを除外</label><label class="filter-check"><input data-filter="airOnly" type="checkbox" ${f.airOnly?'checked':''}>グラウンダーを除外</label>`:`<label>検索<input data-filter="search" value="${esc(f.search??'')}" placeholder="選手・試合・メモ"></label>`}<span class="filter-total">${(isAnalysis?currentAnalysisEvents:C.filterEvents(projectPlayers(state,state.events),f)).length} 件${isAnalysis?' / 完了イベント':''}</span>`;
+ if(isAnalysis){
+  const root=$(where), original=[...root.children], primary=new Set(['codebook_version','category','players','matches','from','to']);
+  const more=document.createElement('details');more.className='more-filters';more.open=analysisMoreOpen;
+  more.innerHTML='<summary>詳細フィルター</summary><div class="filters"></div>';
+  more.ontoggle=()=>{if(more.isConnected)analysisMoreOpen=more.open;};
+  for(const label of original)if(!primary.has(label.querySelector('[data-filter]')?.dataset.filter))more.lastElementChild.append(label);
+  const labels=Object.fromEntries([...root.querySelectorAll('label')].map(label=>[label.querySelector('[data-filter]').dataset.filter,label]));
+  for(const key of primary)if(labels[key])root.append(labels[key]);
+  const seasons=[...new Set(state.sessions.map(session=>session.season_id).filter(Boolean))].sort();
+  if(seasons.length)root.insertAdjacentHTML('beforeend',selectFilter('season','シーズン',seasons.map(v=>[v,v]),f));
+  root.append(more);
+  root.insertAdjacentHTML('beforeend','<button data-filter-reset>リセット</button>');
+  $('#filterChips').innerHTML=Object.entries(f).filter(([key,value])=>key!=='codebook_version'&&(Array.isArray(value)?value.length:!!value)).map(([key,value])=>{
+   const input=root.querySelector(`[data-filter="${key}"]`), title=(input?.parentElement.textContent===undefined?null:[...input.parentElement.childNodes].filter(node=>node.nodeType===3).map(node=>node.textContent.trim()).find(Boolean))??({match:'試合',season:'シーズン'}[key]??key);
+   const shown=input?.tagName==='SELECT'?[...input.options].filter(o=>Array.isArray(value)?value.includes(o.value):value===o.value).map(o=>o.textContent).join(' / '):typeof value==='boolean'?'':value;
+   return `<button data-filter-clear="${esc(key)}" aria-label="${esc(title)} を解除">${esc(title)}${shown?' · '+esc(shown):''} ×</button>`;
+  }).join('');
+ }
  $(where).querySelectorAll('[data-filter]').forEach(el=>el.addEventListener('change',()=>{const previousVersion=f.codebook_version;if(el.dataset.filter==='matches')delete f.match;f[el.dataset.filter]=el.multiple?[...el.selectedOptions].map(o=>o.value).filter(Boolean):el.type==='checkbox'?el.checked:el.value;if(el.dataset.filter==='codebook_version'){
   const compatible=C.compatibleFilters(f,previousVersion);
   for(const key of Object.keys(f))if(!Object.hasOwn(compatible,key))delete f[key];
  }
- if(isAnalysis)$('#analysisPreset').value='';isAnalysis?renderAnalytics():renderDatabase();}));}
-function renderDatabase(){renderFilters('#dbFilters',dbFilter,false);const a=C.filterEvents(projectPlayers(state,state.events),dbFilter);$('#eventTable').innerHTML=a.length?a.map(x=>`<tr><td class="number">${time(x.scene_start_ms)}<small>${esc(x.context.category||'カテゴリー未設定')} / ${esc(x.context.match_name)} · ${esc(x.context.match_date)}</small></td><td>${esc(x.context.player_name)}<small>${esc(x.context.goalkeeper_id)}</small></td><td>${esc(C.label('delivery_type',x.delivery_type))}<small>軌道：${esc(C.label('delivery_trajectory',x.delivery_trajectory))}</small><small>${C.hasAttempt(x)?esc(C.label('gk_action',x.gk_action)):esc(C.label('gk_participation',x.gk_participation))}</small></td><td>${esc(C.label('contact_status',x.contact_status))}<small>${esc(Plays.OUTCOMES[Plays.primaryOutcome(x).key]??'未入力')}</small></td><td><span class="badge ${x.coding_status==='DRAFT'?'draft':''}">${!C.inScope(x)?'対象外・判定保留':x.coding_status==='COMPLETE'?'完了':'下書き'}</span></td><td class="actions"><button data-open="${esc(x.event_id)}" class="small">映像・編集</button><button data-delete="${esc(x.event_id)}" class="small danger">削除</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">対象イベントはありません。</td></tr>';}
+ if(isAnalysis){$('#analysisPreset').value='';renderAnalytics();}else{dbPage=0;renderDatabase();}$(where).querySelector(`[data-filter="${el.dataset.filter}"]`)?.focus();}));}
+const dbFields={
+ date:['Time / Match',e=>e.context.match_date,e=>`${time(e.scene_start_ms)}<small>${esc(e.context.category||'—')} / ${esc(e.context.match_name)} · ${esc(e.context.match_date)}</small>`],
+ gk:['GK',e=>e.context.player_name,e=>`${esc(e.context.player_name)}<small>${esc(e.context.goalkeeper_id)}</small>`],
+ delivery:['Delivery / Action',e=>e.delivery_type,e=>`${esc(C.label('delivery_type',e.delivery_type))}<small>${esc(C.label('delivery_trajectory',e.delivery_trajectory))} / ${esc(C.hasAttempt(e)?C.label('gk_action',e.gk_action):C.label('gk_participation',e.gk_participation))}</small>`],
+ contact:['Contact / Outcome',e=>e.contact_status,e=>`${esc(C.label('contact_status',e.contact_status))}<small>${esc(Plays.OUTCOMES[Plays.primaryOutcome(e).key]??'未入力')}</small>`],
+ status:['Status',e=>e.coding_status,e=>!C.inScope(e)?'対象外・判定保留':e.coding_status==='COMPLETE'?'完了':'下書き'],
+};
+function renderDatabase(){
+ renderFilters('#dbFilters',dbFilter,false);
+ const a=C.filterEvents(projectPlayers(state,state.events),dbFilter), current=dbFields[dbSort], pageSize=50;
+ a.sort((x,y)=>(String(current[1](x)??'').localeCompare(String(current[1](y)??''))||(x.scene_start_ms??0)-(y.scene_start_ms??0))*(dbDescending?-1:1));
+ const columns=Object.keys(dbFields).filter(key=>dbColumns.has(key)), pages=Math.max(1,Math.ceil(a.length/pageSize));
+ dbPage=Math.min(dbPage,pages-1);
+ $('#dbColumns div').innerHTML=Object.entries(dbFields).map(([key,[name]])=>`<label><input type="checkbox" data-db-column="${key}" ${dbColumns.has(key)?'checked':''}> ${name}</label>`).join('');
+ $('#dbHead').innerHTML=`<tr>${columns.map(key=>`<th scope="col" aria-sort="${key===dbSort?(dbDescending?'descending':'ascending'):'none'}"><button class="sort-button" data-db-sort="${key}">${dbFields[key][0]}${key===dbSort?(dbDescending?' ↓':' ↑'):''}</button></th>`).join('')}<th scope="col">Actions</th></tr>`;
+ $('#eventTable').innerHTML=a.slice(dbPage*pageSize,(dbPage+1)*pageSize).map(e=>`<tr>${columns.map(key=>`<td>${dbFields[key][2](e)}</td>`).join('')}<td class="actions"><button data-open="${esc(e.event_id)}" class="small">映像・編集</button><button data-delete="${esc(e.event_id)}" class="small danger">削除</button></td></tr>`).join('')||`<tr><td colspan="${columns.length+1}" class="empty">対象イベントはありません。</td></tr>`;
+ $('#dbCount').textContent=`${a.length} 件`;$('#dbPage').textContent=`${dbPage+1} / ${pages}`;
+ $('#dbPrev').disabled=dbPage===0;$('#dbNext').disabled=dbPage>=pages-1;
+}
 const RATE_NAMES={supply_contact:'供給当たり介入接触率',contact:'接触成立率',secured_share:'保持成立キャッチの構成比',catch_completion:'キャッチ保持成立率',punch_share:'パンチング構成比',punch_contact:'パンチング接触率',team_possession:'旧5秒方式：CHUO保持率',shot:'旧5秒方式：シュートあり',goal:'旧5秒方式：失点あり'};
 const METRIC_NAMES={starting_depth:'GK初期深度 (m)',contact_depth:'接触深度 (m)',gk_displacement:'初期→接触・試行の距離 (m)',punch_distance:'パンチング直線距離 (m)',deflection_distance:'はじく・そらす直線距離 (m)',delivery_to_intervention:'供給→介入 (s)',delivery_to_contact:'供給→接触 (s)',contact_to_destination:'接触→到達 (s)',displacement_speed:'初期→接触・試行の距離/時間 (m/s)'};
 Object.assign(METRIC_NAMES,{contact_gap:'初期→ボール接触位置 (m)',failed_gap:'初期→非接触の身体位置 (m)'});
 const MAPS={delivery:'供給線・到達位置',intervention:'介入位置（接触）',displacement:'初期→接触・試行',punch:'パンチング方向',heatmap:'区画別接触件数',contact:'接触・非接触'};
-function analysisEvents(){return C.filterEvents(projectPlayers(state,state.events),analysisFilter).filter(x=>x.coding_status==='COMPLETE'&&C.inScope(x));}
+function analysisEvents(){return C.filterEvents(projectPlayers(state,state.events),analysisFilter).filter(x=>x.coding_status==='COMPLETE'&&C.inScope(x)&&(!analysisFilter.season||x.context.season_id===analysisFilter.season));}
 const pct=r=>r.value===null?'N/A':`${fmt(r.value*100,1)}%`;
-function renderAnalytics(){if(!versionOptions().some(([key])=>key===analysisFilter.codebook_version))analysisFilter.codebook_version=C.FINAL_VERSION;renderFilters('#analysisFilters',analysisFilter,true);const a=analysisEvents(),m=C.metrics(a);$('#activeFilterNote').textContent='選択条件：'+filterDescription(a).filters+' / 完了 '+a.length+'件。率の分母は各指標に併記。';$('#kpis').innerHTML=[['記録供給',`${m.deliveries}`,`新版 ${m.full_supply_count} / 旧定義 ${m.deliveries-m.full_supply_count}`],['記録供給に対するGK介入率',pct(m.intervention_rate),`${m.intervention_rate.numerator}/${m.intervention_rate.denominator}・欠損 ${m.intervention_rate.missing}・旧定義を除外`],['GK非介入',`${m.non_interventions}`,'新版・中央への供給のみ'],['介入試行',`${m.attempts}`,`接触 ${m.contacts} / 非接触 ${m.no_contacts} / 不明 ${m.attempts-m.contacts-m.no_contacts}`],['接触成立率',pct(m.rates.contact),`${m.rates.contact.numerator} / ${m.rates.contact.denominator} · 欠損 ${m.rates.contact.missing}`],['保持成立キャッチ',`${m.catches_secured}`,`パンチング ${m.punches} / はじく・そらす ${m.deflections}`],['平均接触深度',m.spatial.contact_depth.mean===null?'N/A':`${fmt(m.spatial.contact_depth.mean)}<em>m</em>`,`有効 ${m.spatial.contact_depth.n} / 欠損 ${m.spatial.contact_depth.missing}`]].map(([name,v,sub])=>`<div class="kpi"><label>${name}</label><strong>${v}</strong><small>${sub}</small></div>`).join('');
- $('#rateStats').innerHTML=Object.entries(m.rates).map(([k,r])=>`<div class="rate-row"><span>${RATE_NAMES[k]}<small>分子 ${r.numerator} / 分母 ${r.denominator} · 欠損 ${r.missing}</small></span><strong>${pct(r)}</strong></div>`).join('');
- $('#spatialStats').innerHTML=`<table><thead><tr><th>指標</th><th>有効n</th><th>欠損</th><th>平均</th><th>中央値</th><th>標本SD</th><th>最小</th><th>最大</th><th>Q1</th><th>Q3</th><th>IQR</th><th>P90</th></tr></thead><tbody>${Object.entries(m.spatial).filter(([k])=>!['gk_displacement','displacement_speed'].includes(k)).map(([k,s])=>`<tr><td>${METRIC_NAMES[k]}</td><td>${s.n}</td><td>${s.missing}</td>${['mean','median','sd','min','max','q1','q3','iqr','p90'].map(k=>`<td>${fmt(s[k],2)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="fineprint">距離は2地点間の直線距離。変位速度は走速度ではありません。時間差が0以下の場合は算出しません。適用外は母数から除外し、対象内の欠損を表示します。</p>`;
- renderAnalysisMap();renderComparison(a);renderCharts(a);renderStudy($('#study'),a,{openEvent});
+let analysisMoreOpen=false;
+function selectAnalyticsEvents(ids,label){
+ if(!ids?.length){selection=null;renderSelection();return;}
+ selection={ids:[...new Set(ids)],label,page:0};
+ renderSelection();
 }
-function renderComparison(a){const by=$('#compareBy').value;const group=e=>({trajectory:e.delivery_trajectory,competition:e.context.competition||'未設定',category:e.context.category||'未設定',player:e.context.goalkeeper_id,match:e.context.match_id,period:e.period,side:C.side(e),delivery:e.delivery_type,action:e.gk_action,pressure:e.pressure_status,month:e.context.match_date?.slice(0,7)})[by];const groups=[...new Set(a.map(group))];
- $('#comparison').innerHTML=`<table><thead><tr><th>条件</th><th>試合n / GK n</th><th>介入n</th><th>接触率 (分子/分母・欠損)</th><th>保持成立n</th><th>平均接触深度 (有効/欠損)</th><th>供給条件</th></tr></thead><tbody>${groups.map(key=>{const ev=a.filter(e=>group(e)===key),m=C.metrics(ev),r=m.rates.contact,s=m.spatial.contact_depth;let name=key;if(by==='player')name=ev[0].context.player_name;if(by==='match')name=ev[0].context.match_name;if(by==='trajectory')name=C.label('delivery_trajectory',key);if(by==='action')name=C.label('gk_action',key);if(by==='delivery')name=C.label('delivery_type',key);if(by==='pressure')name=C.label('pressure_status',key);return `<tr><td>${esc(name)}</td><td>${new Set(ev.map(e=>e.context.match_id)).size} / ${new Set(ev.map(e=>e.context.goalkeeper_id)).size}</td><td>${m.attempts}</td><td>${pct(r)} (${r.numerator}/${r.denominator}・${r.missing})</td><td>${m.catches_secured}</td><td>${fmt(s.mean)} m (${s.n}/${s.missing})</td><td>${[...new Set(ev.map(e=>C.label('delivery_type',e.delivery_type)))].map(esc).join(' / ')}</td></tr>`;}).join('')||'<tr><td colspan="7" class="empty">完了イベントを保存すると比較できます。</td></tr>'}</tbody></table>`;
+function renderSelection(){
+ const root=$('#selectionPanel');
+ root.hidden=!selection;
+ if(selection)root.innerHTML=selectionMarkup(selection,currentAnalysisEvents,time);
+}
+function setAnalyticsTab(tab,focus=false){
+ if(tab===activeAnalyticsTab)return;
+ const outgoing={
+  overview:['overviewContent','trendChart'],
+  spatial:['study-spatial','analysisMap','mapEventDetails'],
+  intervention:['interventionContent','rateStats','spatialStats','study-distance'],
+  technique:['techniqueContent','actionChart','study-angle'],
+  outcomes:['outcomesContent','study-outcomes'],
+  comparison:['comparisonContent','comparisonChart','comparison','study-conditions','study-ranking'],
+ }[activeAnalyticsTab];
+ for(const id of outgoing)$('#'+id).replaceChildren();
+ $(`[data-explorer-slot="${activeAnalyticsTab}"]`)?.replaceChildren();
+ activeAnalyticsTab=tab;renderAnalytics(false);
+ if(focus)$(`#tab-${tab}`).focus();
+}
+function renderAnalytics(refresh=true){
+ if(!versionOptions().some(([key])=>key===analysisFilter.codebook_version))analysisFilter.codebook_version=C.FINAL_VERSION;
+ const a=refresh?analysisEvents():currentAnalysisEvents;
+ currentAnalysisEvents=a;
+ if(refresh){
+  renderFilters('#analysisFilters',analysisFilter,true);
+  const scope=filterDescription(a), coverage=Object.entries(Object.groupBy(a,x=>x.context.recording_coverage??'UNKNOWN')).map(([key,rows])=>`${S.COVERAGE[key]??key} ${rows.length}`).join(' / ');
+  const unavailable=a.filter(x=>x.observation_complete==='VIDEO_UNAVAILABLE').length;
+  const unclear=a.filter(x=>x.gk_participation==='UNKNOWN'||x.contact_status==='UNKNOWN').length;
+  $('#activeFilterNote').textContent=`記録 n=${a.length} · ${scope.filters} · 収集範囲 ${coverage||'—'} · 映像不足 ${unavailable} · 判別不能 ${unclear}`;
+  if(selection){const ids=new Set(a.map(e=>e.event_id));selection.ids=selection.ids.filter(id=>ids.has(id));if(!selection.ids.length)selection=null;}
+ }
+ for(const b of $$('[data-analytics-tab]')){
+  const on=b.dataset.analyticsTab===activeAnalyticsTab;
+  b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
+  document.getElementById(b.getAttribute('aria-controls')).hidden=!on;
+ }
+ workspaces.render(activeAnalyticsTab,a,analysisFilter.codebook_version);
+ if(activeAnalyticsTab==='spatial')renderAnalysisMap(a);
+ if(activeAnalyticsTab==='comparison')renderComparison(a);
+ if(['overview','technique','comparison'].includes(activeAnalyticsTab))renderCharts(a);
+ if(activeAnalyticsTab==='intervention'){
+  const m=C.metrics(a);
+  $('#rateStats').innerHTML=Object.entries(m.rates).map(([k,r])=>`<div class="rate-row"><span>${RATE_NAMES[k]}<small>分子 ${r.numerator} / 分母 ${r.denominator} · 欠損 ${r.missing}</small></span><strong>${pct(r)}</strong></div>`).join('');
+ $('#spatialStats').innerHTML=`<table><thead><tr><th>指標</th><th>有効n</th><th>欠損</th><th>平均</th><th>中央値</th><th>標本SD</th><th>最小</th><th>最大</th><th>Q1</th><th>Q3</th><th>IQR</th><th>P90</th></tr></thead><tbody>${Object.entries(m.spatial).map(([k,s])=>`<tr><td>${METRIC_NAMES[k]}</td><td>${s.n}</td><td>${s.missing}</td>${['mean','median','sd','min','max','q1','q3','iqr','p90'].map(k=>`<td>${fmt(s[k],2)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="fineprint">距離は2地点間の直線距離。変位速度は走速度ではありません。時間差が0以下の場合は算出しません。適用外は母数から除外し、対象内の欠損を表示します。</p>`;
+
+ }
+ const sections={intervention:['distance'],spatial:['spatial'],technique:['angle'],outcomes:['outcomes'],comparison:['conditions','ranking']};
+ if(sections[activeAnalyticsTab])renderStudy(a,{
+  sections:sections[activeAnalyticsTab],selectEvents:selectAnalyticsEvents,exportFigure:(type,node,data,meta)=>workspaces.exportFigure(type,node,data,{codebook_version:analysisFilter.codebook_version,filter_summary:filterDescription(a).filters,scope_n:a.length,...meta}),
+  targets:Object.fromEntries(sections[activeAnalyticsTab].map(key=>[key,$('#study-'+key)])),
+ });
+ renderSelection();
+}
+function renderComparison(a){const by=$('#compareBy').value;const group=e=>({trajectory:e.delivery_trajectory,competition:e.context.competition||'未設定',category:e.context.category||'未設定',player:e.context.goalkeeper_id,match:e.context.match_id,period:e.period,side:C.side(e),delivery:e.delivery_type,action:e.gk_action,pressure:e.pressure_status,height:e.delivery_height,month:e.context.match_date?.slice(0,7)})[by];const groups=[...new Set(a.map(group))];
+ $('#comparison').innerHTML=`<table><thead><tr><th>条件</th><th>試合n / GK n</th><th>介入n</th><th>接触率 (分子/分母・欠損)</th><th>保持成立n</th><th>平均接触深度 (有効/欠損)</th><th>供給条件</th></tr></thead><tbody>${groups.map(key=>{const ev=a.filter(e=>group(e)===key),m=C.metrics(ev),r=m.rates.contact,s=m.spatial.contact_depth;let name=key;if(by==='player')name=ev[0].context.player_name;if(by==='match')name=ev[0].context.match_name;if(by==='trajectory')name=C.label('delivery_trajectory',key);if(by==='action')name=C.label('gk_action',key);if(by==='delivery')name=C.label('delivery_type',key);if(by==='pressure')name=C.label('pressure_status',key);if(by==='height')name=C.optionsFor(ev[0],'delivery_height')[key]??key;return `<tr><td>${esc(name)}</td><td>${new Set(ev.map(e=>e.context.match_id)).size} / ${new Set(ev.map(e=>e.context.goalkeeper_id)).size}</td><td>${m.attempts}</td><td>${pct(r)} (${r.numerator}/${r.denominator}・${r.missing})</td><td>${m.catches_secured}</td><td>${fmt(s.mean)} m (${s.n}/${s.missing})</td><td>${[...new Set(ev.map(e=>C.label('delivery_type',e.delivery_type)))].map(esc).join(' / ')}</td></tr>`;}).join('')||'<tr><td colspan="7" class="empty">完了イベントを保存すると比較できます。</td></tr>'}</tbody></table>`;
 }
 function mapProjection(p,e,pitch){return {x:p.x_normalized*pitch.length,y:p.y_normalized*pitch.width};}
 function mapDot(p,e,pitch,color,r=MARKERS.analysis){const v=mapProjection(p,e,pitch),hollow=false;const target=`data-map-event="${esc(e.event_id)}" tabindex="0" role="button" aria-label="${esc(e.context.player_name)} ${time(e.scene_start_ms)}"`;
@@ -246,15 +343,15 @@ function mapData(a,pitch){let overlay='',n=0;
 }
 function filterDescription(a){
  const players=[...new Set(a.map(e=>e.context.player_name))].join('・')||'選手未指定',dates=a.map(e=>e.context.match_date).sort();
- const names={codebook_version:'記録定義',trajectory_modified:'軌道変化',attack_status:'攻撃状況',contact_status:'接触成否',delivery_height:'高さ',category:'カテゴリー',gk_participation:'GK介入',collection:'収集定義',trajectory:'軌道',player:'GK',players:'GK',match:'試合',matches:'試合',action:'動作',side:'供給サイド',delivery:'供給',pressure:'競合',from:'開始',to:'終了',excludeShots:'直接シュート除外',airOnly:'グラウンダー除外',competition_kind:'試合区分',competition_id:'大会',match_stage:'大会内の方式',outcome_definition:'結果定義',coverage:'記録範囲',outcome:'結果'};
- const values={codebook_version:Object.fromEntries(versionOptions()),competition_kind:S.COMPETITION_KINDS,competition_id:S.COMPETITIONS,match_stage:S.MATCH_STAGES,coverage:S.COVERAGE,outcome:Plays.OUTCOMES,outcome_definition:{NEXT_PLAY_V1:'次のプレー',WINDOW_5S_V1:'旧5秒'},side:{LEFT:'GK基準 左',RIGHT:'GK基準 右',UNKNOWN:'不明'},collection:{ALL_SUPPLIES:'抽出候補（GK非介入を含む）',GK_ATTEMPTS_ONLY:'介入のみ'},players:Object.fromEntries(uniqueContext('goalkeeper_id','player_name')),matches:Object.fromEntries(uniqueContext('match_id','match_name'))};values.player=values.players;values.match=values.matches;
+ const names={codebook_version:'記録定義',trajectory_modified:'軌道変化',attack_status:'攻撃状況',contact_status:'接触成否',delivery_height:'高さ',category:'カテゴリー',gk_participation:'GK介入',collection:'収集定義',trajectory:'軌道',player:'GK',players:'GK',match:'試合',matches:'試合',action:'動作',side:'供給サイド',delivery:'供給',pressure:'競合',from:'開始',to:'終了',season:'シーズン',excludeShots:'直接シュート除外',airOnly:'グラウンダー除外',competition_kind:'試合区分',competition_id:'大会',match_stage:'大会内の方式',outcome_definition:'結果定義',coverage:'記録範囲',outcome:'結果'};
+ const values={codebook_version:Object.fromEntries(versionOptions()),competition_kind:S.COMPETITION_KINDS,competition_id:S.COMPETITIONS,match_stage:S.MATCH_STAGES,coverage:S.COVERAGE,outcome:Plays.OUTCOMES,outcome_definition:{[C.outcomeDefinition({codebook_version:C.FINAL_VERSION})]:'最大2プレー',NEXT_PLAY_V1:'次のプレー',WINDOW_5S_V1:'旧5秒'},side:{LEFT:'GK基準 左',RIGHT:'GK基準 右',UNKNOWN:'不明'},collection:{ALL_SUPPLIES:'抽出候補（GK非介入を含む）',GK_ATTEMPTS_ONLY:'介入のみ'},players:Object.fromEntries(uniqueContext('goalkeeper_id','player_name')),matches:Object.fromEntries(uniqueContext('match_id','match_name'))};values.player=values.players;values.match=values.matches;
  for(const [k,b]of Object.entries({gk_participation:'gk_participation',trajectory:'delivery_trajectory',action:'gk_action',delivery:'delivery_type',pressure:'pressure_status'}))values[k]=C.BOOK[b].options;
  const filters=Object.entries(analysisFilter).filter(([,v])=>Array.isArray(v)?v.length:v).map(([k,v])=>`${names[k]??k}=${(Array.isArray(v)?v:[v]).map(x=>x===true?'有効':values[k]?.[x]??x).join('・')}`).join(' / ');
  return {players,period:dates.length?`${dates[0]}–${dates.at(-1)}`:'期間未指定',filters:filters||'すべて'};
 }
 function analysisPitch(a){const sizes=new Set(a.map(e=>`${e.context.pitch.length}x${e.context.pitch.width}`));return sizes.size===1?C.clone(a[0].context.pitch):{length:105,width:68};}
-function renderAnalysisMap(){$('.map-settings').hidden=mapMode!=='heatmap';const a=analysisEvents(),pitch=analysisPitch(a),data=mapData(a,pitch),desc=filterDescription(a);$('#mapTabs').innerHTML=Object.entries(MAPS).map(([k,v])=>`<button data-map="${k}" class="${mapMode===k?'active':''}">${v}</button>`).join('');$('#analysisMap').innerHTML=pitchMarkup(pitch,{maxX:pitch.length/2,title:`${MAPS[mapMode]} · ${desc.players} · 有効 ${data.n} / 対象 ${a.length}`,overlay:data.overlay});$('#mapNote').textContent=`${mapMode==='heatmap'?'14×11の等面積区画。数値は接触記録の件数。空欄は記録0件で、供給なし・介入不可を意味しません。 ':''}${{delivery:'青：供給 / 紫：最初の到達（旧定義は赤：GK接触） / 曲線は映像に基づく手動推定',intervention:'赤：GKのボール接触位置。非接触の試行は「接触・非接触」で表示',displacement:'線：初期位置→接触位置（非接触時は試行時の身体位置）',punch:'線：接触位置→到達位置',heatmap:'区画内の数字：接触記録件数（濃淡は補助表示）',contact:'赤丸：接触位置 / 緑三角：非接触の身体位置 / 緑丸：接触不明'}[mapMode]}。有効 ${data.n} / 対象 ${a.length}。自陣ハーフコートを実寸比で表示。寸法が異なるイベントを混在させた場合のみ105×68mへ正規化。`;$('#mapEventDetails').innerHTML='';}
-function inspectMapEvent(id){const ev=state.events.find(e=>e.event_id===id);if(!ev)return;const d=C.derived(ev);const gap=ev.contact_status==='CONTACT'?d.contact_gap:d.failed_gap;$('#mapEventDetails').innerHTML=`<strong>${esc(ev.context.category||'カテゴリー未設定')} / ${esc(ev.context.player_name)} / ${esc(ev.context.match_name)}</strong><br>映像 ${time(C.times(ev).delivery??ev.scene_start_ms)} / 試合時計 ${time((C.times(ev).delivery??ev.scene_start_ms)+(ev.context.match_clock_offset_ms??0))} · 軌道：${esc(C.label('delivery_trajectory',ev.delivery_trajectory))} · ${C.hasAttempt(ev)?esc(C.label('gk_action',ev.gk_action)):esc(C.label('gk_participation',ev.gk_participation))} · ${esc(C.label('contact_status',ev.contact_status))}<br>初期→接触・試行 ${fmt(gap)}m / パンチ距離 ${fmt(d.punch_distance)}m / 方向 ${fmt(d.punch_direction)}° <button data-open="${esc(id)}" class="small">映像・イベントへ</button>`;}
+function renderAnalysisMap(a=currentAnalysisEvents){$('.map-settings').hidden=mapMode!=='heatmap';const pitch=analysisPitch(a),data=mapData(a,pitch),desc=filterDescription(a);$('#mapTabs').innerHTML=Object.entries(MAPS).map(([k,v])=>`<button data-map="${k}" class="${mapMode===k?'active':''}">${v}</button>`).join('');$('#analysisMap').innerHTML=pitchMarkup(pitch,{maxX:pitch.length/2,title:`${MAPS[mapMode]} · ${desc.players} · 有効 ${data.n} / 対象 ${a.length}`,overlay:data.overlay});$('#mapNote').textContent=`${mapMode==='heatmap'?'14×11の等面積区画。数値は接触記録の件数。空欄は記録0件で、供給なし・介入不可を意味しません。 ':''}${{delivery:'青：供給 / 紫：最初の到達（旧定義は赤：GK接触） / 曲線は映像に基づく手動推定',intervention:'赤：GKのボール接触位置。非接触の試行は「接触・非接触」で表示',displacement:'線：初期位置→接触位置（非接触時は試行時の身体位置）',punch:'線：接触位置→到達位置',heatmap:'区画内の数字：接触記録件数（濃淡は補助表示）',contact:'赤丸：接触位置 / 緑三角：非接触の身体位置 / 緑丸：接触不明'}[mapMode]}。有効 ${data.n} / 対象 ${a.length}。自陣ハーフコートを実寸比で表示。寸法が異なるイベントを混在させた場合のみ105×68mへ正規化。`;$('#mapEventDetails').innerHTML='';}
+function inspectMapEvent(id){const ev=currentAnalysisEvents.find(e=>e.event_id===id);if(!ev)return;selectAnalyticsEvents([id],ev.context.player_name+' / '+time(C.times(ev).delivery??ev.scene_start_ms));const d=C.derived(ev);const gap=ev.contact_status==='CONTACT'?d.contact_gap:d.failed_gap;$('#mapEventDetails').innerHTML=`<strong>${esc(ev.context.category||'カテゴリー未設定')} / ${esc(ev.context.player_name)} / ${esc(ev.context.match_name)}</strong><br>映像 ${time(C.times(ev).delivery??ev.scene_start_ms)} / 試合時計 ${time((C.times(ev).delivery??ev.scene_start_ms)+(ev.context.match_clock_offset_ms??0))} · 軌道：${esc(C.label('delivery_trajectory',ev.delivery_trajectory))} · ${C.hasAttempt(ev)?esc(C.label('gk_action',ev.gk_action)):esc(C.label('gk_participation',ev.gk_participation))} · ${esc(C.label('contact_status',ev.contact_status))}<br>初期→接触・試行 ${fmt(gap)}m / パンチ距離 ${fmt(d.punch_distance)}m / 方向 ${fmt(d.punch_direction)}° <button data-open="${esc(id)}" class="small">映像・イベントへ</button>`;}
 function exportMap(){const a=analysisEvents(),pitch=analysisPitch(a),data=mapData(a,pitch),d=filterDescription(a);const max=pitch.width,W=pitch.length/2;const lines=[`${d.players} / ${d.period}`,d.filters,`有効 n=${data.n} / 対象 N=${a.length} / GKの潜在的守備範囲を示すものではありません`,{delivery:'青：供給 / 紫：到達（旧定義は赤） / 曲線：手動推定',intervention:'赤：GKのボール接触位置（接触のみ）',displacement:'矢印：初期位置→接触位置／非接触の試行位置',punch:'矢印：接触→到達位置（直線距離）',heatmap:'14×11区画の接触記録件数 / 空欄は記録0件（供給なし・介入不可を意味しない）',contact:'赤丸：接触 / 緑三角：非接触の身体位置 / 緑丸：不明'}[mapMode], `表示範囲 ${pitch.length/2}×${pitch.width}m（自陣ハーフコート） / 複数寸法の混在時は正規化 / 手動推定座標`];
  // Wrap long metadata so filter conditions and player names stay inside the export.
  const wrapped=lines.flatMap(line=>{const out=[];let buf='',units=0;for(const ch of line){const width=/[\u0020-\u007e]/.test(ch)?.56:1;if(units+width>max/1.7-2){out.push(buf);buf='';units=0;}buf+=ch;units+=width;}if(buf)out.push(buf);return out;});
@@ -297,8 +394,20 @@ async function activateSession(id,found=null){const session=state.sessions.find(
 function renderIdentity(){const session=currentSession();if(!session)return;const roster=session.roster_ids.map(id=>state.players.find(p=>p.player_id===id)).filter(Boolean);$('#sceneIdentity').innerHTML=`<div><span class="badge">${esc(session.category||'カテゴリー未設定')}</span><strong>${esc(session.match_name)}</strong><small>${esc(session.match_date)}${session.opponent?' / '+esc(session.opponent):''} · 登録GK：${roster.map(p=>esc(p.player_name)).join(' / ')}</small></div><label>このシーンのGK<select id="sceneKeeper"><option value="">GKを選択してください</option>${roster.map(p=>`<option value="${esc(p.player_id)}" ${p.player_id===e().context.goalkeeper_id?'selected':''}>${esc(p.player_name)}</option>`).join('')}</select></label><button data-edit-session="${esc(session.session_id)}">試合情報・登録GK</button>`;
  $('#codingIdentity').textContent=`${session.category||'未設定'} / ${session.match_name} / GK：${e().context.player_name||'未選択'}`;
  $('#sceneKeeper').onchange=ev=>{const player=state.players.find(p=>p.player_id===ev.target.value);mutation(x=>{x.context.goalkeeper_id=player?.player_id??'';x.context.player_name=player?.player_name??'';session.last_goalkeeper_id=player?.player_id??null;state.context=C.clone(x.context);});};}
-function renderSessions(){const filter=$('#sessionCategoryFilter').value,query=$('#sessionSearch').value.trim().toLowerCase();const sessions=state.sessions.filter(s=>(!filter||(filter==='UNSET'?!s.category:s.category===filter))&&(!query||[s.match_name,s.opponent,...s.roster_ids.map(id=>state.players.find(p=>p.player_id===id)?.player_name??'')].join(' ').toLowerCase().includes(query))).sort((a,b)=>b.match_date.localeCompare(a.match_date)||b.created_at?.localeCompare(a.created_at??''));
- $('#sessionList').innerHTML=sessions.length?sessions.map(s=>{const events=state.events.filter(e=>e.context.session_id===s.session_id),m=C.metrics(events),draft=state.session_drafts[s.session_id]?.event;return `<article class="session-card"><div class="session-card-head"><span class="badge ${s.category?'':'draft'}">${esc(s.category||'カテゴリー未設定')}</span><span>${esc(s.match_date)}</span></div><h3>${esc(s.match_name)}</h3><p>${esc(s.opponent||'対戦相手未設定')}${s.competition?' / '+esc(s.competition):''}</p><div class="session-roster">${s.roster_ids.map(id=>`<span>${esc(state.players.find(p=>p.player_id===id)?.player_name??'GK不明')}</span>`).join('')}</div><p class="session-count">記録供給 ${m.deliveries} / GK介入 ${m.attempts} / 下書き ${events.filter(e=>e.coding_status==='DRAFT').length}${draft&&draft.coding_status==='DRAFT'&&hasContent(draft)?' · 入力途中あり':''}</p><div class="session-actions"><button class="primary" data-start-session="${esc(s.session_id)}">${s.session_id===state.active_session_id?'分析を続ける':'分析開始'}</button><button data-session-analysis="${esc(s.session_id)}">集計</button><button data-edit-session="${esc(s.session_id)}">編集</button></div></article>`;}).join(''):'<div class="empty">試合セッションがありません。<br>カテゴリー・試合情報・登録GKを設定してください。</div>';}
+let sessionDateDescending=true;
+function renderSessions(){
+ const filter=$('#sessionCategoryFilter').value,query=$('#sessionSearch').value.trim().toLowerCase(),from=$('#sessionFrom').value,to=$('#sessionTo').value;
+ const players=new Map(state.players.map(player=>[player.player_id,player.player_name]));
+ const sessions=state.sessions.filter(s=>(!from||s.match_date>=from)&&(!to||s.match_date<=to)&&(!filter||(filter==='UNSET'?!s.category:s.category===filter))&&(!query||[s.match_name,s.opponent,...s.roster_ids.map(id=>players.get(id)??'')].join(' ').toLowerCase().includes(query))).sort((a,b)=>(a.match_date.localeCompare(b.match_date)||a.created_at?.localeCompare(b.created_at??''))*(sessionDateDescending?-1:1));
+ const grouped=new Map();
+ for(const event of state.events){const id=event.context.session_id;if(!grouped.has(id))grouped.set(id,[]);grouped.get(id).push(event);}
+ const rows=sessions.map(s=>{
+  const events=grouped.get(s.session_id)??[],m=C.metrics(events),draft=state.session_drafts[s.session_id]?.event;
+  const values=[s.match_date,s.category,s.match_name,s.opponent,s.competition,s.roster_ids.map(id=>players.get(id)??'GK不明').join(' / '),S.COVERAGE[s.recording_coverage],m.deliveries];
+  return `<tr>${values.map((value,i)=>`<td>${esc(value??'—')}${i===7?`<small>試行 ${m.attempts} · 下書き ${events.filter(e=>e.coding_status==='DRAFT').length}${draft?.coding_status==='DRAFT'&&hasContent(draft)?' · 入力途中あり':''}</small>`:''}</td>`).join('')}<td class="actions"><button data-start-session="${esc(s.session_id)}">${s.session_id===state.active_session_id?'分析を続ける':'分析開始'}</button><button data-session-analysis="${esc(s.session_id)}">集計</button><button data-edit-session="${esc(s.session_id)}">編集</button></td></tr>`;
+ }).join('');
+ $('#sessionList').innerHTML=`<table><thead><tr><th scope="col" aria-sort="${sessionDateDescending?'descending':'ascending'}"><button class="sort-button" data-session-sort>Date ${sessionDateDescending?'↓':'↑'}</button></th>${['Category','Match','Opponent','Competition','GK','Coverage','Events','Actions'].map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${rows||'<tr><td colspan="9" class="empty">該当する試合セッションがありません。</td></tr>'}</tbody></table>`;
+}
 function hasContent(ev){return Number.isFinite(ev.scene_start_ms)||!!ev.delivery_type||Object.keys(ev.coordinates??{}).length>0;}
 function showSessionDialog(id=null){editingSessionId=id;const session=id?state.sessions.find(s=>s.session_id===id):null;if(id&&!session)return;$('#sessionForm').reset();$('#sessionDialogTitle').textContent=session?'試合情報・登録GKを編集':'試合セッションを作成';$('#sessionCategory').value=session?.category??'';$('#sessionName').value=session?.match_name??'';$('#sessionDate').value=session?.match_date??new Date().toLocaleDateString('sv-SE');$('#sessionOpponent').value=session?.opponent??'';$('#sessionCompetition').value=session?.competition??'';for(const [id,key]of [['sessionCompetitionKind','competition_kind'],['sessionCompetitionId','competition_id'],['sessionStage','match_stage'],['sessionCoverage','recording_coverage']])$('#'+id).value=session?.[key]??'';$('#sessionVenue').value=session?.venue??'';$('#sessionSeason').value=session?.season_id??'';$('#sessionAnnotator').value=session?.annotator_id??'analyst-01';$('#sessionLength').value=session?.pitch.length??105;$('#sessionWidth').value=session?.pitch.width??68;
  const locked=!session||[...state.events,...(e()?[e()]:[]),...Object.values(state.session_drafts).map(d=>d.event)].some(ev=>ev.context.session_id===session.session_id&&Object.keys(ev.coordinates??{}).length);$('#sessionLength').disabled=locked;$('#sessionWidth').disabled=locked;
@@ -308,7 +417,12 @@ async function submitSession(ev){ev.preventDefault();const old=editingSessionId?
  const id=old?.session_id??C.uid(),session={...(old??{}),session_id:id,match_id:old?.match_id??id,category:$('#sessionCategory').value,match_name:$('#sessionName').value.trim(),match_date:$('#sessionDate').value,opponent:$('#sessionOpponent').value.trim(),competition:$('#sessionCompetition').value.trim()||S.COMPETITIONS[$('#sessionCompetitionId').value]||'',competition_kind:$('#sessionCompetitionKind').value,competition_id:$('#sessionCompetitionId').value,match_stage:$('#sessionStage').value,recording_coverage:$('#sessionCoverage').value||'UNKNOWN',venue:$('#sessionVenue').value.trim(),season_id:$('#sessionSeason').value.trim(),annotator_id:$('#sessionAnnotator').value.trim(),pitch:old?C.clone(old.pitch):{length:105,width:68},roster_ids:roster,legacy:false,created_at:old?.created_at??iso(),updated_at:iso()};
  const errors=S.validateSession(session,players);if(errors.length){$('#sessionFormError').textContent=errors.join(' ');$('#sessionFormError').hidden=false;return;}
  const previous=C.clone(state);try{state.players=players;if(old){S.applySessionUpdate(state,session);if(currentSession()?.session_id===id)state.context=C.clone(e().context);if(!await persist())throw Error('セッションを保存できませんでした。');$('#sessionDialog').close();renderAll();notify('試合情報・登録GKを更新しました。');}else{state.sessions.push(session);state.revisions.push({revision_id:C.uid(),entity_type:'SESSION',session_id:id,action:'CREATE',annotator_id:session.annotator_id,changed_at:iso(),before:null,after:C.clone(session)});if(!await persist())throw Error('セッションを保存できませんでした。');$('#sessionDialog').close();await activateSession(id);notify('試合セッションを作成しました。MP4を選択して分析できます。');}}catch(err){state=previous;$('#sessionFormError').textContent=err.message;$('#sessionFormError').hidden=false;}}
-function renderCharts(events=analysisEvents()){const metric=$('#chartMetric').value||'deliveries',by=$('#chartGroup').value;$('#comparisonChart').innerHTML=Charts.bars(Charts.chartGroups(events,by,metric),metric);$('#actionChart').innerHTML=Charts.actionBars(events);$('#trendChart').innerHTML=Charts.trend(Charts.chartGroups(events,'match',metric),metric);}
+function renderCharts(events=currentAnalysisEvents){
+ const metric=$('#chartMetric').value||'deliveries',by=$('#chartGroup').value;
+ if(activeAnalyticsTab==='comparison')$('#comparisonChart').innerHTML=Charts.bars(Charts.chartGroups(events,by,metric),metric);
+ if(activeAnalyticsTab==='technique')$('#actionChart').innerHTML=Charts.actionBars(events);
+ if(activeAnalyticsTab==='overview')$('#trendChart').innerHTML=Charts.trend(Charts.chartGroups(events,'match',metric),metric);
+}
 for(const [id,values]of [['sessionCompetitionKind',S.COMPETITION_KINDS],['sessionCompetitionId',S.COMPETITIONS],['sessionStage',S.MATCH_STAGES],['sessionCoverage',S.COVERAGE]])$('#'+id).innerHTML='<option value="">未設定</option>'+Object.entries(values).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
 $('#sessionCompetitionId').onchange=()=>{const id=$('#sessionCompetitionId').value;if(id){$('#sessionCompetitionKind').value='CUP';$('#sessionCompetition').value=S.COMPETITIONS[id];}};
 $('#createSession').onclick=()=>showSessionDialog();$('#closeSessionDialog').onclick=()=>$('#sessionDialog').close();$('#sessionForm').onsubmit=submitSession;$('#sessionCategoryFilter').onchange=renderSessions;$('#sessionSearch').oninput=renderSessions;
@@ -318,7 +432,7 @@ document.addEventListener('click',ev=>{const button=ev.target.closest('button');
 // Delegated interactions survive panel redraws.
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.view)switchView(b.dataset.view);if(b.dataset.step)setStep(b.dataset.step);if(b.dataset.open)openEvent(b.dataset.open);if(b.dataset.delete)deleteEvent(b.dataset.delete);if(b.dataset.restore)restoreDeleted(b.dataset.restore);if(b.hasAttribute('data-show-deleted')){renderDeleted();$('#deletedDialog').showModal();}if(b.dataset.jump!==undefined){if(checkVideo())seek(+b.dataset.jump);}if(b.dataset.pointStep){const key=b.dataset.pointStep==='P4'&&C.isSupplyEvent(e())&&e().supply_end_type==='GK_TOUCH'?'P6':b.dataset.pointStep;if(currentSteps().some(s=>s.key===key))setStep(key);else notify('この座標は現在の接触条件では適用外です。');}if(b.dataset.map){mapMode=b.dataset.map;renderAnalysisMap();}if(b.dataset.mapEvent)inspectMapEvent(b.dataset.mapEvent);});
 $('#analysisMap').addEventListener('click',ev=>{const target=ev.target.closest('[data-map-event]');if(target)inspectMapEvent(target.dataset.mapEvent);});
-$('#analysisMap').addEventListener('keydown',ev=>{if(ev.key==='Enter'){const target=ev.target.closest('[data-map-event]');if(target)inspectMapEvent(target.dataset.mapEvent);}});
+$('#analysisMap').addEventListener('keydown',ev=>{if(['Enter',' '].includes(ev.key)){const target=ev.target.closest('[data-map-event]');if(target){ev.preventDefault();inspectMapEvent(target.dataset.mapEvent);}}});
 $('#videoFile').onchange=ev=>{chooseFile(ev.target.files[0]).catch(err=>notify(err.message,true));ev.target.value='';};
 $('#dropZone').addEventListener('dragover',ev=>{ev.preventDefault();$('#dropZone').classList.add('dragging');});
 $('#dropZone').addEventListener('dragleave',()=>$('#dropZone').classList.remove('dragging'));
@@ -348,6 +462,39 @@ function exportCsvDataset(dataset,kind,prefix){
 $('#csvExport').onclick=()=>exportCsvDataset(
  C.filterEvents(projectPlayers(state,state.events),dbFilter),$('#csvType').value,'gaia');
 
+for(const id of ['sessionFrom','sessionTo'])$('#'+id).onchange=renderSessions;
+$('#sessionList').onclick=event=>{if(event.target.closest('[data-session-sort]')){sessionDateDescending=!sessionDateDescending;renderSessions();$('[data-session-sort]').focus();}};
+$('#dbHead').onclick=event=>{const sort=event.target.closest('[data-db-sort]')?.dataset.dbSort;if(sort){dbDescending=dbSort===sort?!dbDescending:false;dbSort=sort;renderDatabase();$(`[data-db-sort="${sort}"]`)?.focus();}};
+$('#dbColumns').onchange=event=>{const key=event.target.dataset.dbColumn;if(key){event.target.checked?dbColumns.add(key):dbColumns.delete(key);renderDatabase();$(`[data-db-column="${key}"]`)?.focus();}};
+$('#dbPrev').onclick=()=>{dbPage--;renderDatabase();};$('#dbNext').onclick=()=>{dbPage++;renderDatabase();};
+$('.analysis-tabs').onclick=event=>{const key=event.target.closest('[data-analytics-tab]')?.dataset.analyticsTab;if(key)setAnalyticsTab(key);};
+$('.analysis-tabs').onkeydown=event=>{
+ const tabs=$$('[data-analytics-tab]'),index=tabs.indexOf(event.target);
+ if(index<0||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+ event.preventDefault();
+ const target=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+ setAnalyticsTab(tabs[target].dataset.analyticsTab,true);
+};
+$('#overviewContent').onclick=event=>{const key=event.target.closest('[data-go-tab]')?.dataset.goTab;if(key)setAnalyticsTab(key,true);};
+$('#analysisFilters').onclick=event=>{if(event.target.closest('[data-filter-reset]')){analysisFilter={codebook_version:C.FINAL_VERSION};$('#analysisPreset').value='';renderAnalytics();$('[data-filter-reset]').focus();}};
+$('#filterChips').onclick=event=>{const key=event.target.closest('[data-filter-clear]')?.dataset.filterClear;if(key){delete analysisFilter[key];if(key==='match')delete analysisFilter.matches;$('#analysisPreset').value='';renderAnalytics();$('#analysisFilters [data-filter]').focus();}};
+$('#selectionPanel').onclick=event=>{
+ if(event.target.closest('[data-selection-clear]')){selection=null;renderSelection();$(`#tab-${activeAnalyticsTab}`).focus();}
+ const target=event.target.closest('[data-selection-page]');
+ if(target&&selection){selection.page=Number(target.dataset.selectionPage);renderSelection();$('#selectionPanel button').focus();}
+};
+$('#mapCsv').onclick=()=>{
+ const a=currentAnalysisEvents, coordinates={delivery:['P1','P6','P4'],intervention:['P4'],displacement:['P2','P3','P4'],punch:['P4','P5'],heatmap:['P4'],contact:['P3','P4']}[mapMode];
+ const pitch=analysisPitch(a),valid=a.filter(e=>mapData([e],pitch).n);
+ const rows=mapMode==='heatmap'?[...valid.reduce((grid,e)=>{
+  const p=e.coordinates.P4,col=Math.min(13,Math.floor(p.y_normalized*14)),row=Math.min(10,Math.floor(p.x_normalized*22)),key=`${row}:${col}`;
+  grid.set(key,(grid.get(key)??0)+1);return grid;
+ },new Map())].map(([cell,n])=>({cell,n})):valid.flatMap(event=>{
+  const chosen=mapMode==='delivery'?(C.isSupplyEvent(event)?['P1','P6']:['P1','P4']):mapMode==='contact'?[event.contact_status==='CONTACT'?'P4':'P3']:mapMode==='displacement'?['P2',event.contact_status==='CONTACT'?'P4':'P3']:coordinates;
+  return C.coordinateRows([event]).filter(row=>chosen.includes(row.coordinate_type)&&C.isPoint(event.coordinates[row.coordinate_type])).map(row=>({...row,...mapProjection(event.coordinates[row.coordinate_type],event,pitch)}));
+ });
+ download(`gaia-${mapMode}.csv`,figureCsv(rows,{mode:MAPS[mapMode],definition:analysisFilter.codebook_version,filters:filterDescription(a).filters,n:valid.length,N:a.length}),'text/csv;charset=utf-8');
+};
 $('#svgExport').onclick=()=>download(`gaia-${mapMode}.svg`,exportMap(),'image/svg+xml');$('#pngExport').onclick=exportPNG;
 $('#compareBy').onchange=()=>renderComparison(analysisEvents());
 document.addEventListener('keydown',ev=>{
