@@ -1,4 +1,4 @@
-import {clone,uid,newEvent,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=20261215-review-fixes';
+import {clone,uid,newEvent,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=20261216-analytics';
 export const WORKSPACE_VERSION='0.3';
 export const CATEGORIES=['A','B1','B2'];
 export function sessionContext(session,player) {
