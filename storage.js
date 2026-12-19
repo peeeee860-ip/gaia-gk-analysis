@@ -5,10 +5,10 @@ export async function openStorage() {
  connection=await new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore('workspace');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
  return connection;
 }
-export async function load() {const db=await openStorage();return new Promise((resolve,reject)=>{const req=db.transaction('workspace').objectStore('workspace').get('state');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+export async function load() {const db=await openStorage();return new Promise((resolve,reject)=>{const req=db.transaction('workspace').objectStore('workspace').get('recording-1');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 let queue=Promise.resolve();
 export function save(state) {
  const snapshot=structuredClone(state);
- const operation=queue.catch(()=>{}).then(async()=>{const db=await openStorage();await new Promise((resolve,reject)=>{const tx=db.transaction('workspace','readwrite');tx.objectStore('workspace').put(snapshot,'state');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??new Error('保存が中断されました'));});});
+ const operation=queue.catch(()=>{}).then(async()=>{const db=await openStorage();await new Promise((resolve,reject)=>{const tx=db.transaction('workspace','readwrite');tx.objectStore('workspace').put(snapshot,'recording-1');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??new Error('保存が中断されました'));});});
  queue=operation;return operation;
 }

@@ -1,5 +1,5 @@
-import { clone, validateBackup } from './core.js?v=20261216-all-records';
-import { migrateWorkspace, validateWorkspace, deletedEvents } from './sessions.js?v=20261216-all-records';
+import { clone, validateBackup } from './core.js?v=recording-1';
+import { migrateWorkspace, validateWorkspace, deletedEvents } from './sessions.js?v=recording-1';
 
 const cleanName = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 const matchKey = session => JSON.stringify([
