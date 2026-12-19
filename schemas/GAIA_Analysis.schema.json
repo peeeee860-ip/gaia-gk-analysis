@@ -1,0 +1,964 @@
+{
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "analysis"
+    },
+    "schema_version": {
+      "const": "1.0"
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recorded": {
+            "$ref": "#/$defs/event"
+          },
+          "derived": {
+            "type": "object",
+            "properties": {
+              "DS01": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "DS02": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DS03": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DS04": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DS05": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DS06": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "DS07": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "DS08": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DS09": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DS10": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DS11": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP01": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP02": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP03": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP04": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP05": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP06": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP07": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP08": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP09": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DP10": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "DI01": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI02": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI03": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI04": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI05": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "DI06": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "DI07": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI08": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI09": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI10": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI11": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI12": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI13": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DI14": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "DB01": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DB02": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DB03": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DB04": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DB05": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DB06": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DB07": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "DB08": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DB09": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DB10": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "DB11": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "DO01": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "DO02": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "DO03": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DO04": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DO05": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "DO06": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "DO07": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "event_id",
+          "recorded",
+          "derived"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "events"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scene_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "video_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "context": {
+          "type": "object",
+          "properties": {
+            "pitch": {
+              "type": "object",
+              "properties": {
+                "length": {
+                  "const": 105
+                },
+                "width": {
+                  "const": 68
+                }
+              },
+              "required": [
+                "length",
+                "width"
+              ],
+              "additionalProperties": true
+            },
+            "session_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "goalkeeper_id": {
+              "type": "string"
+            },
+            "match_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "pitch",
+            "session_id",
+            "goalkeeper_id",
+            "match_id"
+          ],
+          "additionalProperties": true
+        },
+        "coordinates": {
+          "type": "object",
+          "properties": {
+            "P1": {
+              "$ref": "#/$defs/point"
+            },
+            "P2": {
+              "$ref": "#/$defs/point"
+            },
+            "P3": {
+              "$ref": "#/$defs/point"
+            },
+            "P4": {
+              "$ref": "#/$defs/point"
+            },
+            "P5": {
+              "$ref": "#/$defs/point"
+            },
+            "P6": {
+              "$ref": "#/$defs/point"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "plays": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/play"
+          },
+          "maxItems": 2
+        },
+        "coding_status": {
+          "const": "COMPLETE"
+        },
+        "codebook_version": {
+          "const": "1.0"
+        },
+        "outcome_definition": {
+          "const": "OBSERVED_TWO_V1"
+        },
+        "scene_start_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "scene_end_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "delivery_type": {
+          "enum": [
+            "OPEN_PLAY_CROSS",
+            "CORNER_KICK",
+            "FREE_KICK",
+            "THROW_IN",
+            "UNKNOWN"
+          ]
+        },
+        "delivery_height": {
+          "enum": [
+            "HIGH_BALL",
+            "MID_HEIGHT",
+            "GROUND_BALL",
+            "UNKNOWN"
+          ]
+        },
+        "delivery_trajectory": {
+          "enum": [
+            "INSWING",
+            "OUTSWING",
+            "STRAIGHT",
+            "OTHER",
+            "NOT_APPLICABLE",
+            "UNKNOWN"
+          ]
+        },
+        "trajectory_modified": {
+          "enum": [
+            "YES",
+            "NO",
+            "UNKNOWN"
+          ]
+        },
+        "supply_end_type": {
+          "enum": [
+            "GK_TOUCH",
+            "TEAMMATE_TOUCH",
+            "OPPONENT_TOUCH",
+            "TOUCHLINE",
+            "GOAL_LINE",
+            "GOAL",
+            "STOPPAGE",
+            "UNKNOWN"
+          ]
+        },
+        "gk_participation": {
+          "enum": [
+            "NONE",
+            "ATTEMPT",
+            "UNKNOWN"
+          ]
+        },
+        "contact_status": {
+          "enum": [
+            "CONTACT",
+            "NO_CONTACT",
+            "NOT_APPLICABLE",
+            "UNKNOWN"
+          ]
+        },
+        "catch_completion": {
+          "enum": [
+            "SECURED",
+            "DROPPED",
+            "NOT_APPLICABLE",
+            "UNKNOWN"
+          ]
+        },
+        "gk_action": {
+          "enum": [
+            "PUNCH",
+            "CATCH",
+            "DEFLECTION",
+            "FOOT_CLEARANCE",
+            "OTHER",
+            "UNKNOWN"
+          ]
+        },
+        "pressure_status": {
+          "enum": [
+            "UNCONTESTED",
+            "OPPONENT_CONTEST",
+            "TEAMMATE_INTERFERENCE",
+            "BOTH",
+            "UNKNOWN"
+          ]
+        },
+        "destination_type": {
+          "enum": [
+            "NEXT_TOUCH",
+            "GK_RETOUCH",
+            "TOUCHLINE",
+            "GOAL_LINE",
+            "GOAL",
+            "STOPPAGE",
+            "UNKNOWN"
+          ]
+        },
+        "attack_status": {
+          "enum": [
+            "ENDED",
+            "CONTINUED",
+            "UNKNOWN"
+          ]
+        }
+      },
+      "required": [
+        "scene_id",
+        "video_id",
+        "context",
+        "coordinates",
+        "plays",
+        "coding_status",
+        "codebook_version",
+        "outcome_definition",
+        "scene_start_ms",
+        "scene_end_ms"
+      ],
+      "additionalProperties": true,
+      "propertyNames": {
+        "not": {
+          "pattern": "^(derived|D[SPBIO][0-9]{2})$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "coding_status": {
+                "const": "COMPLETE"
+              }
+            },
+            "required": [
+              "coding_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coordinates": {
+                "required": [
+                  "P1",
+                  "P2",
+                  "P6"
+                ]
+              },
+              "video_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scene_start_ms": {
+                "type": "integer"
+              },
+              "scene_end_ms": {
+                "type": "integer"
+              },
+              "plays": {
+                "items": {
+                  "required": [
+                    "kind"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "attack_status",
+              "delivery_type",
+              "delivery_height",
+              "trajectory_modified",
+              "supply_end_type",
+              "gk_participation"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "supply_end_type": {
+                      "const": "GK_TOUCH"
+                    }
+                  },
+                  "required": [
+                    "supply_end_type"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "coordinates": {
+                      "required": [
+                        "P4"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "contact_status"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "contact_status": {
+                      "const": "NO_CONTACT"
+                    }
+                  },
+                  "required": [
+                    "contact_status"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "coordinates": {
+                      "required": [
+                        "P3"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "catch_completion": {
+                      "const": "SECURED"
+                    }
+                  },
+                  "required": [
+                    "catch_completion"
+                  ]
+                },
+                "then": {
+                  "not": {
+                    "properties": {
+                      "coordinates": {
+                        "required": [
+                          "P5"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "gk_participation": {
+                      "const": "NONE"
+                    }
+                  },
+                  "required": [
+                    "gk_participation"
+                  ]
+                },
+                "then": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "coordinates": {
+                            "required": [
+                              "P3"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "properties": {
+                          "coordinates": {
+                            "required": [
+                              "P4"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "properties": {
+                          "coordinates": {
+                            "required": [
+                              "P5"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "point": {
+      "type": "object",
+      "properties": {
+        "x_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 52.5
+        },
+        "y_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 68
+        },
+        "video_timestamp_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "missing_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "x_m",
+        "y_m",
+        "video_timestamp_ms"
+      ],
+      "additionalProperties": true,
+      "oneOf": [
+        {
+          "properties": {
+            "x_m": {
+              "type": "number"
+            },
+            "y_m": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "properties": {
+            "x_m": {
+              "type": "null"
+            },
+            "y_m": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "play": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "TOUCH",
+            "OUT",
+            "GOAL",
+            "STOPPAGE",
+            "UNKNOWN"
+          ]
+        },
+        "actor": {
+          "enum": [
+            "CHUO_GK",
+            "CHUO",
+            "OPPONENT",
+            "UNKNOWN"
+          ]
+        },
+        "action": {
+          "enum": [
+            "PASS",
+            "CLEARANCE",
+            "CARRY",
+            "SHOT",
+            "DEFLECT",
+            "SECURE",
+            "OTHER",
+            "UNKNOWN"
+          ]
+        },
+        "time_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "shot_result": {
+          "enum": [
+            "GOAL",
+            "SAVED",
+            "BLOCKED",
+            "OFF_TARGET",
+            "WOODWORK",
+            "UNKNOWN"
+          ]
+        },
+        "attack_status": {
+          "enum": [
+            "ENDED",
+            "CONTINUED",
+            "UNKNOWN"
+          ]
+        },
+        "goal_origin": {
+          "enum": [
+            "OPPONENT_SHOT",
+            "OWN_GOAL",
+            "OTHER",
+            "UNKNOWN"
+          ]
+        },
+        "out_boundary": {
+          "enum": [
+            "GOAL_LINE",
+            "TOUCHLINE",
+            "UNKNOWN"
+          ]
+        },
+        "restart_type": {
+          "enum": [
+            "KICK_OFF",
+            "GOAL_KICK",
+            "CORNER_KICK",
+            "FREE_KICK",
+            "THROW_IN",
+            "OTHER",
+            "UNKNOWN"
+          ]
+        },
+        "restart_team": {
+          "enum": [
+            "CHUO",
+            "OPPONENT",
+            "UNKNOWN"
+          ]
+        },
+        "scoring_team": {
+          "enum": [
+            "CHUO",
+            "OPPONENT",
+            "UNKNOWN"
+          ]
+        },
+        "shot_stoppage": {
+          "enum": [
+            "YES",
+            "NO",
+            "UNKNOWN"
+          ]
+        },
+        "action_stoppage": {
+          "enum": [
+            "YES",
+            "NO",
+            "UNKNOWN"
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": true
+    }
+  }
+}
