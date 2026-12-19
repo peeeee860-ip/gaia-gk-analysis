@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {readRecording} from '../recording.js';
 import {derive,zone,directionBin,analysis,rates} from '../measures.js';
 import {plans,calculate} from '../indicators.js';
-import {normalize,validate,point,summaryRows} from '../core.js';
+import {normalize,validate,point,summaryRows,eventRows,coordinateRows,playRows} from '../core.js';
+import {editFinalPlay} from '../final-plays.js';
 const fixture=name=>JSON.parse(readFileSync(new URL('../fixtures/'+name+'.json',import.meta.url)));
 const {events}=readRecording(fixture('recording'));
 const [none,miss,secure,punch,tip,unknown,out,partial]=events;
@@ -95,11 +96,79 @@ test('Analytics view removed, Database exports retained',()=>{
  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.doesNotMatch(source,/renderAnalytics|analytic-workspaces|renderCharts|filterChips/);
 });
-import {editFinalPlay} from '../final-plays.js';
 test('editing a timestamp preserves the independent action, terminal changes stop it',()=>{
  const e=structuredClone(partial);
  editFinalPlay(e,0,'time_ms',73000);
  assert.equal(normalize(e).plays.length,2);
  editFinalPlay(e,0,'shot_stoppage','YES');
  assert.equal(normalize(e).plays.length,1);
+});
+
+
+test('DO05 distinguishes observed endpoints, missing Play 2 and unresolved required fields',()=>{
+ const [first]=partial.plays;
+ const pass={kind:'TOUCH',actor:'OPPONENT',action:'PASS',attack_status:'CONTINUED',time_ms:75000};
+ const withPlays=(plays,attack_status='CONTINUED')=>normalize({...partial,plays,attack_status});
+ const complete=withPlays([first,pass]);
+ const missing=withPlays([first]);
+ const shotUnknown=withPlays([{...first,shot_result:'UNKNOWN'},pass]);
+ const actionUnknown=withPlays([first,{...pass,action:'UNKNOWN'}]);
+ const terminal=withPlays([{...first,attack_status:'ENDED'}],'ENDED');
+ for(const [event,status] of [[secure,'COMPLETE'],[out,'COMPLETE'],[terminal,'COMPLETE'],
+  [complete,'COMPLETE'],[missing,'INCOMPLETE'],[partial,'INCOMPLETE'],
+  [shotUnknown,'UNKNOWN'],[actionUnknown,'UNKNOWN']]){
+  assert.deepEqual(validate(event),[]);
+  assert.equal(derive(event).DO05,status);
+ }
+ const d=derive(shotUnknown);
+ assert.deepEqual([d.DO01,d.DO02,d.DO05],['YES','UNKNOWN','UNKNOWN']);
+ const r=rates(analysis([shotUnknown]));
+ assert.equal(r.OSR.denominator,1);
+ assert.equal(r.OSR.value,1);
+ assert.equal(r.GCR.denominator,0);
+ const uncertainRestart={...out,plays:[{...out.plays[0],restart_team:'UNKNOWN'}]};
+ assert.deepEqual([derive(uncertainRestart).DO01,derive(uncertainRestart).DO02,derive(uncertainRestart).DO05],['NO','NO','UNKNOWN']);
+});
+
+test('final attack status can progress to ended but cannot resume after an observed end',()=>{
+ const [first]=partial.plays;
+ const pass={kind:'TOUCH',actor:'OPPONENT',action:'PASS',attack_status:'CONTINUED',time_ms:75000};
+ const twoContinued=normalize({...partial,plays:[first,pass],attack_status:'CONTINUED'});
+ const secondEnded=normalize({...twoContinued,plays:[first,{...pass,attack_status:'ENDED'}],attack_status:'ENDED'});
+ const endedAfterSecond={...twoContinued,attack_status:'ENDED'};
+ const endedAfterRestart={...out,attack_status:'ENDED'};
+ for(const e of [secure,twoContinued,secondEnded,endedAfterSecond,endedAfterRestart]){
+  assert.deepEqual(validate(e),[]);
+  assert.equal(normalize(e).attack_status,e.attack_status);
+ }
+ for(const e of [secure,secondEnded]){
+  const contradiction={...e,attack_status:'CONTINUED'};
+  assert.match(validate(contradiction).join(' '),/攻撃終了後/);
+  assert.equal(normalize(contradiction).attack_status,'CONTINUED');
+ }
+ const backup=fixture('recording');
+ const stored={...secondEnded,attack_status:'CONTINUED'};
+ backup.events[7]=stored;
+ assert.deepEqual(readRecording(backup).events[7],stored);
+});
+
+test('all analysis export families exclude drafts while backup retains them',()=>{
+ const backup=fixture('recording');
+ const index=backup.events.length-1;
+ backup.events[index].coding_status='DRAFT';
+ const imported=readRecording(backup);
+ assert.equal(imported.events.length,8);
+ assert.equal(imported.events[index].coding_status,'DRAFT');
+ const draft=imported.events[index];
+ const present=imported.events[0];
+ const set=[present,{...draft,context:{...draft.context,match_id:'draft-only',goalkeeper_id:'draft-only',category:'draft-only'}}];
+ for(const output of [analysis,eventRows,coordinateRows,playRows]){
+  assert.ok(output([present]).length);
+  assert.deepEqual(output(set),output([present]));
+  assert.deepEqual(output([draft]),[]);
+ }
+ for(const key of ['match_id','goalkeeper_id','category']){
+  assert.deepEqual(summaryRows(set,key),summaryRows([present],key));
+  assert.deepEqual(summaryRows([draft],key),[]);
+ }
 });

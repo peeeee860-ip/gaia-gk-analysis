@@ -125,7 +125,7 @@ const coord=k=>({key:k,label:POINTS[k],type:'coordinate'});
 export const interventionPoint=e=>e.contact_status==='CONTACT'?e.coordinates.P4:e.coordinates.P3;
 export function times(e) {return {delivery:e.delivery_time_ms??e.coordinates.P1?.video_timestamp_ms,intervention:e.intervention_time_ms??(e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):e.coordinates.P3?.video_timestamp_ms),contact:e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):null,destination:e.destination_time_ms??e.coordinates.P5?.video_timestamp_ms,supply_end:e.supply_end_time_ms??e.coordinates.P6?.video_timestamp_ms};}
 export function side(e) {const p=e.coordinates.P1;if(!isPoint(p))return 'UNKNOWN';if(isFinalEvent(e))return p.y_m<=13.84?'LEFT':p.y_m>=54.16?'RIGHT':'OUTSIDE';const b=(e.context.pitch.width-40.32)/2;const epsilon=isFinalEvent(e)?1e-7:0; return p.y_m<b-epsilon?'LEFT':p.y_m>e.context.pitch.width-b+epsilon?'RIGHT':'OUTSIDE';}
-export function validate(e,events=[],{allowStoredGKUnknown=false}={}) {
+export function validate(e,events=[],{allowStoredGKUnknown=false,allowStoredAttackConflict=false}={}) {
  const errors=[]; const add=s=>errors.push(s); const c=e.context;const final=isFinalEvent(e);
  if(e.delivery_curve_bend!=null&&(!Number.isFinite(e.delivery_curve_bend)||Math.abs(e.delivery_curve_bend)>.5))add('軌道の曲がり具合を確認してください。');
  if(!c?.match_id?.trim()||!c?.goalkeeper_id?.trim()) add('試合ID・GK IDは必須です。');
@@ -189,7 +189,7 @@ export function validate(e,events=[],{allowStoredGKUnknown=false}={}) {
     if(e.gk_participation==='ATTEMPT'&&e.contact_status!=='CONTACT'
       &&!(allowStoredGKUnknown&&e.contact_status==='UNKNOWN'))add('最初の到達がGKの接触で試行ありの場合は、接触成立を選択してください。');
    }
-   errors.push(...validateFinalPlays(e));
+   errors.push(...validateFinalPlays(e,{allowStoredAttackConflict}));
   }
  }
  if(['GK_POSSESSION','TEAM_POSSESSION','OUT_OF_PLAY','GOAL'].includes(e.immediate_outcome)&&e.attack_status==='CONTINUED')add('保持・ゴール・アウトで攻撃フェーズは終了します。');
@@ -270,9 +270,11 @@ export function filterEvents(events,f={}) {
   (!f.delivery_height||e.delivery_height===f.delivery_height)&&(!f.player||e.context.goalkeeper_id===f.player)&&(!f.players?.length||f.players.includes(e.context.goalkeeper_id))&&(!f.category||e.context.category===f.category)&&(!f.gk_participation||(hasAttempt(e)?'ATTEMPT':e.gk_participation)===f.gk_participation)&&(!f.collection||(isSupplyEvent(e)?'ALL_SUPPLIES':'GK_ATTEMPTS_ONLY')===f.collection)&&(!f.match||e.context.match_id===f.match)&&(!f.period||e.period===f.period)&&(!f.matches?.length||f.matches.includes(e.context.match_id))&&(!f.competition_kind||e.context.competition_kind===f.competition_kind)&&(!f.competition_id||e.context.competition_id===f.competition_id)&&(!f.match_stage||e.context.match_stage===f.match_stage)&&(!f.outcome_definition||outcomeDefinition(e)===f.outcome_definition)&&(!f.coverage||(e.context.recording_coverage??'UNKNOWN')===f.coverage)&&(!f.outcome||primaryOutcome(e).key===f.outcome)&&(!f.action||e.gk_action===f.action)&&(!f.side||side(e)===f.side)&&(!f.delivery||e.delivery_type===f.delivery)&&(!f.trajectory||e.delivery_trajectory===f.trajectory)&&(!f.pressure||e.pressure_status===f.pressure)&&(!f.from||e.context.match_date>=f.from)&&(!f.to||e.context.match_date<=f.to)&&(!f.airOnly||e.delivery_height!=='GROUND_BALL')&&(!f.excludeShots||e.delivery_type!=='DIRECT_SHOT')&&(!f.search||[e.context.player_name,e.context.match_name,e.notes,e.event_id].join(' ').toLowerCase().includes(f.search.toLowerCase())));
 }
 export function csv(rows) {if(!rows.length)return '\uFEFF';const keys=[...new Set(rows.flatMap(Object.keys))];const cell=v=>{let s=v==null?'':typeof v==='object'?JSON.stringify(v):String(v);if(/^[=+@\t\r]/.test(s)||(/^\-/.test(s)&&!Number.isFinite(Number(s))))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};return '\uFEFF'+[keys.map(cell).join(','),...rows.map(r=>keys.map(k=>cell(r[k])).join(','))].join('\r\n');}
-export function eventRows(events) {return events.map(e=>{const {coordinates,context,confidence,...r}=e;return {...r,session_id:context.session_id,category:context.category??'',match_id:context.match_id,goalkeeper_id:context.goalkeeper_id,player_name:context.player_name,match_name:context.match_name,match_date:context.match_date,pitch_length_m:context.pitch.length,pitch_width_m:context.pitch.width,height_definition:e.height_definition??heightDefinition(e),arrival_definition:arrivalDefinition(e),outcome_definition:outcomeDefinition(e),competition_kind:context.competition_kind,competition_id:context.competition_id,match_stage:context.match_stage,recording_coverage:context.recording_coverage,collection_scope:isSupplyEvent(e)?'ALL_SUPPLIES':'GK_ATTEMPTS_ONLY',included:inScope(e),delivery_side:side(e),confidence:JSON.stringify(confidence),...exportedDerived(e)};});}
-export function coordinateRows(events) {return events.flatMap(e=>Object.entries(e.coordinates).map(([id,p])=>({event_id:e.event_id,video_id:e.video_id,session_id:e.context.session_id,category:e.context.category??'',match_id:e.context.match_id,goalkeeper_id:e.context.goalkeeper_id,original_goalkeeper_id:e.original_goalkeeper_id,codebook_version:e.codebook_version,arrival_definition:arrivalDefinition(e),coordinate_type:id,...p})));}
+export const completedEvents = events => events.filter(event=>event.coding_status==='COMPLETE');
+export function eventRows(events) {return completedEvents(events).map(e=>{const {coordinates,context,confidence,...r}=e;return {...r,session_id:context.session_id,category:context.category??'',match_id:context.match_id,goalkeeper_id:context.goalkeeper_id,player_name:context.player_name,match_name:context.match_name,match_date:context.match_date,pitch_length_m:context.pitch.length,pitch_width_m:context.pitch.width,height_definition:e.height_definition??heightDefinition(e),arrival_definition:arrivalDefinition(e),outcome_definition:outcomeDefinition(e),competition_kind:context.competition_kind,competition_id:context.competition_id,match_stage:context.match_stage,recording_coverage:context.recording_coverage,collection_scope:isSupplyEvent(e)?'ALL_SUPPLIES':'GK_ATTEMPTS_ONLY',included:inScope(e),delivery_side:side(e),confidence:JSON.stringify(confidence),...exportedDerived(e)};});}
+export function coordinateRows(events) {return completedEvents(events).flatMap(e=>Object.entries(e.coordinates).map(([id,p])=>({event_id:e.event_id,video_id:e.video_id,session_id:e.context.session_id,category:e.context.category??'',match_id:e.context.match_id,goalkeeper_id:e.context.goalkeeper_id,original_goalkeeper_id:e.original_goalkeeper_id,codebook_version:e.codebook_version,arrival_definition:arrivalDefinition(e),coordinate_type:id,...p})));}
 export function summaryRows(events,key) {
+ events=completedEvents(events);
  if(events.every(isFinalEvent))return [...new Set(events.map(e=>e.context[key]))].map(id=>{
   const rows=analysis(events.filter(e=>e.context[key]===id));
   const out={[key]:id,deliveries:rows.length};
@@ -293,7 +295,7 @@ export function validateBackup(data) {
  for(const e of data.events) {
   if(!e?.event_id||ids.has(e.event_id)||!e.context?.pitch||!e.coordinates||!['DRAFT','COMPLETE'].includes(e.coding_status)||![VERSION,SUPPLY_VERSION,NEXT_VERSION,FINAL_VERSION].includes(e.codebook_version))throw Error('イベント形式またはIDが不正です。');ids.add(e.event_id);
   if(e.video_id&&!videoIds.has(e.video_id))throw Error('参照する映像メタデータがありません。');
-  if(e.coding_status==='COMPLETE') {const issues=validate(e,data.events,{allowStoredGKUnknown:true});if(issues.length)throw Error(`イベント ${e.event_id}：${issues[0]}`);}
+  if(e.coding_status==='COMPLETE') {const issues=validate(e,data.events,{allowStoredGKUnknown:true,allowStoredAttackConflict:true});if(issues.length)throw Error(`イベント ${e.event_id}：${issues[0]}`);}
  }
  if(data.draft&&(!data.draft.context?.pitch||!data.draft.coordinates||![VERSION,SUPPLY_VERSION,NEXT_VERSION,FINAL_VERSION].includes(data.draft.codebook_version)))throw Error('下書きの形式が不正です。');
  return clone(data);
@@ -323,7 +325,7 @@ function exportedDerived(event) {
  return result;
 }
 export function playRows(events) {
- return events.flatMap(event=>(event.plays??[]).map((play,index)=>({
+ return completedEvents(events).flatMap(event=>(event.plays??[]).map((play,index)=>({
   event_id:event.event_id,play_index:index+1,codebook_version:event.codebook_version,
   outcome_definition:outcomeDefinition(event),...play,
  })));
