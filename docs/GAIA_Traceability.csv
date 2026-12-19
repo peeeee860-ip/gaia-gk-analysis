@@ -1,0 +1,204 @@
+﻿区分,ID,名称,参照元,論理キーまたは直接参照,条件・定義（原文）,集計方法,実装先（実装時に記入）,テスト（実装時に記入）
+記録,C01,GK,03 L46,context.goalkeeper_id,Playerへの文字列ID,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C02,試合,03 L47,context.match_id / match_name,試合ID・名称,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C03,対戦相手,03 L48,context.opponent,文字列,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C04,カテゴリー,03 L49,context.category,カテゴリー識別値,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C05,大会,03 L50,context.competition,文字列または既存大会参照,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C06,シーズン,03 L51,context.season_id,文字列,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C07,試合日,03 L52,context.match_date,YYYY-MM-DD,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C08,会場,03 L53,context.venue,文字列,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C09,記録者,03 L54,context.annotator_id,記録者ID,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C10,シーン開始・終了,03 L55,scene_start_ms / scene_end_ms,非負整数、開始≤終了,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C11,記録確信度,03 L56,confidence / coordinates.*.confidence,項目・座標の確信度,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C12,記録定義,03 L57,codebook_version,記録仕様の来歴,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C13,結果定義,03 L58,outcome_definition,結果仕様の来歴,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C14,ピッチ寸法,03 L59,context.pitch,length=105、width=68固定,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S01,供給方法,03 L60,delivery_type,Cross / CK / FK / Throw-in,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S03,供給位置,03 L61,coordinates.P1,供給位置,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S04,供給時刻,03 L62,coordinates.P1.video_timestamp_ms,t1、自動取得,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S05,ボールの高さ,03 L63,delivery_height,P1〜P6の最高到達点の区分,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S06,スイング,03 L64,delivery_trajectory,スイング。Throw-inでは対象外,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S07,偶発的接触の有無,03 L65,trajectory_modified,Yes / No / Unknown（偶発的接触の有無。既存キーを再利用）,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S08,供給終了位置,03 L66,coordinates.P6,供給終了位置,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S09,供給終了時刻,03 L67,coordinates.P6.video_timestamp_ms,t6、自動取得,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,S10,供給終了事象,03 L68,supply_end_type,01の供給終了事象,,final-book.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G01,GK初期位置,03 L69,coordinates.P2,GK初期位置。t2=t1,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G02,介入試行の有無,03 L70,gk_participation,Attempt / None / Unknown,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G03,接触成否,03 L71,contact_status,接触判定。01・02の適用条件に従う,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G04,非接触試行位置,03 L72,coordinates.P3,非接触試行時の身体位置,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G05,非接触試行時刻,03 L73,coordinates.P3.video_timestamp_ms,t3、自動取得,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G06,接触位置,03 L74,coordinates.P4,接触時のボール位置,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G07,接触時刻,03 L75,coordinates.P4.video_timestamp_ms,t4、自動取得,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G08,介入動作,03 L76,gk_action,介入動作,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G09,競合・干渉,03 L77,pressure_status,試行時の競合・干渉,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G10,キャッチ確保成否,03 L78,catch_completion,接触キャッチの確保判定。Missedは導出,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G11,接触後到達位置,03 L79,coordinates.P5,非確保接触後の到達位置,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G12,接触後到達時刻,03 L80,coordinates.P5.video_timestamp_ms,t5、自動取得,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,G13,接触後到達事象,03 L81,destination_type,接触後到達事象,,final-book.js / core.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O01,プレー事象,03 L82,plays[].kind,プレー事象,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O02,プレー主体,03 L83,plays[].actor,プレー主体,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O03,プレー動作,03 L84,plays[].action,プレー動作,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O04,プレー時刻,03 L85,plays[].time_ms,任意。Play 1は起点時刻を利用可能、Play 2は未記録可,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O05,シュート結果,03 L86,plays[].shot_result,シュート時のみ,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O06,中断の有無,03 L87,plays[].shot_stoppage / action_stoppage + isInterrupted,プレーに伴う中断,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O07,通過ライン,03 L88,plays[].out_boundary,ライン通過時のみ,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O08,再開方法,03 L89,plays[].restart_type,再開事象がある場合,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O09,再開側,03 L90,plays[].restart_team,再開側,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O10,得点側,03 L91,plays[].scoring_team,得点時のみ,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O11,失点形態,03 L92,plays[].goal_origin,失点形態,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+記録,O12,攻撃状況,03 L93,plays[].attack_status / event.attack_status（最終値）,Ended / Continued / Unknown。最終値は記録者の直接選択をevent.attack_statusに保存,,final-plays.js / play-ui.js,final-spec.test.js / recording.test.js（関連試験）
+算出,DS01,供給サイド,02 L291,S03,0≤P1.y≤13.84ならLeft、54.16≤P1.y≤68ならRight。それ以外は検証エラー。Central分類は設けない。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS02,供給位置のX座標,02 L292,S03,P1.x,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS03,供給横方向偏位,02 L293,S03,P1.y−34,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS04,供給位置からゴール中央までの距離,02 L294,S03,"d(P1,G)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS05,ゴール開口角,02 L295,S03,"acos(clamp((L−P1)·(R−P1)/(d(P1,L)×d(P1,R)),−1,1))×180/π。ポスト上はnull。",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS06,供給エリア,02 L296,S03,供給専用分類 supplyZone(P1)。E18。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS07,到達エリア,02 L297,S08,共通分類 zone(P6)。E18。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS08,水平変位距離,02 L298,S03、S08,"d(P1,P6)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS09,水平変位方向,02 L299,S03、S08,"θ(P1,P6)。非ゼロ変位。",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS10,到達時間,02 L300,S04、S09,t6−t1、非負。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DS11,推定水平変位速度,02 L301,S03、S08、S04、S09,DS08/DS10、DS10>0。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP01,GK初期位置のX座標,02 L302,G01,P2.x,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP02,初期横方向偏位,02 L303,G01,P2.y−34,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP03,GK初期位置からゴール中央までの距離,02 L304,G01,"d(P2,G)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP04,供給位置との距離,02 L305,G01、S03,"d(P2,P1)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP05,到達位置との距離,02 L306,G01、S08,"d(P2,P6)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP06,ニア・ファー偏位,02 L307,S03、G01,sign(P1.y−34)×(P2.y−34)。正=供給側（ニア側）、負=反対側。DS01が無効ならnull。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP07,ゴール中央への基準線からの角度差,02 L308,S03、G01,P1→Gを基準としたP1→P2の符号付き角度α。ゼロベクトルはnull。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP08,ゴールポスト方向を基準にした相対角度差,02 L309,S03、G01,100×α/abs(αと同じ側のポストへの基準線からの角度)。α=0なら非退化条件で0。退化・分母0はnull。±100にクリップしない。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP09,基準線からGK初期位置までの垂直距離,02 L310,S03、G01,"abs((G−P1)×(P2−P1))/d(P1,G)。×は2次元外積。P1=Gはnull。",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DP10,ゴール開口範囲内外,02 L311,S03、G01,"P2が三角形(P1,L,R)の内部または境界ならTrue、外部False。退化時null。",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI01,非接触試行位置間距離,02 L312,G01、G02、G03、G04,"E06、d(P2,P3)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI02,接触位置間距離,02 L313,G01、G03、G06,"E05、d(P2,P4)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI03,非接触試行方向,02 L314,G01、G02、G03、G04,"E06、θ(P2,P3)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI04,接触方向,02 L315,G01、G03、G06,"E05、θ(P2,P4)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI05,初期位置から非接触試行位置へのXY変位,02 L316,G01、G02、G03、G04,"E06、(P3.x−P2.x,P3.y−P2.y)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI06,初期位置から接触位置へのXY変位,02 L317,G01、G03、G06,"E05、(P4.x−P2.x,P4.y−P2.y)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI07,非接触試行までの時間,02 L318,S04、G02、G03、G05,E06、t3−t1、非負。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI08,接触までの時間,02 L319,S04、G03、G07,E05、t4−t1、非負。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI09,非接触試行推定変位速度,02 L320,DI01、DI07の記録依存,DI01/DI07、DI07>0。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI10,接触推定位置間変位速度,02 L321,DI02、DI08の記録依存,DI02/DI08、DI08>0。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI11,接触位置のX座標,02 L322,G03、G06,E05、P4.x,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI12,接触横方向偏位,02 L323,G03、G06,E05、P4.y−34,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI13,接触点とゴール中央の距離,02 L324,G03、G06,"E05、d(P4,G)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DI14,試行・接触エリア,02 L325,G02、G03、G04、G06,E06ならzone(P3)、E05ならzone(P4)。別の値として管理。E18。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB01,パンチング距離,02 L326,G02、G03、G08、G06、G11,"E08、E10p、d(P4,P5)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB02,パンチング方向,02 L327,G02、G03、G08、G06、G11,"E08、E10p、θ(P4,P5)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB03,ディフレクション距離,02 L328,G02、G03、G08、G06、G11,"E09、E10p、d(P4,P5)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB04,ディフレクション方向,02 L329,G02、G03、G08、G06、G11,"E09、E10p、θ(P4,P5)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB05,水平変位方向変化,02 L330,S03、S07、G03、G06、G11,"E14、E10p、wrap(θ(P4,P5)−θ(P1,P4))。両変位非ゼロ。",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB06,ゴール中央からの距離増加量,02 L331,G03、G06、G11,"E10p、d(P5,G)−d(P4,G)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB07,接触後前後・左右変位,02 L332,G03、G06、G11,"E10p、(P5.x−P4.x,P5.y−P4.y)",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB08,接触後到達時間,02 L333,G03、G07、G12,E10t、t5−t4、非負。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB09,接触後推定水平変位速度,02 L334,G03、G06、G11、G07、G12,"E10p、E10t、d(P4,P5)/DB08、DB08>0。",,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB10,接触後到達エリア,02 L335,G03、G11,E10p、zone(P5)。E18。アウト事象はG13で別管理。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DB11,到達エリア変化,02 L336,G03、G06、G11,E10p、zone(P4)→zone(P5)。E18。,,measures.js / derive,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DO01,被シュート有無,02 L337,O01、O02、O03、O05、DO05の記録依存,対象プレーに相手シュートあり=Yes。完全確認でなし=No。その他Unknown。,,final-plays.js / outcome,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DO02,失点有無,02 L338,O01、O05、O10、O11、DO05の記録依存,対象プレーに相手側得点あり=Yes。完全確認でなし=No。その他Unknown。,,final-plays.js / outcome,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DO03,プレー間時間,02 L339,O04（Play 1/2）,tPlay2−tPlay1、非負。Play 2非該当はnull。,,final-plays.js / outcome,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DO04,記録プレー数,02 L340,O01〜O03、必要な結果項目,本仕様で有効な独立プレー数。Unknownのプレースロットを有効プレーと数えない。,,final-plays.js / outcome,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DO05,プレー記録の完了状態,02 L341,G02、G03、G10、S10、G13、O01〜O12、既存の記録終了情報,必要なプレー数・早期終了条件・起点・映像不足を判定。Complete / Incomplete / Unresolved等の内部状態はデータモデル設計で確定。,,final-plays.js / outcome,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DO06,シーン時間,02 L342,C10,シーン終了時刻−開始時刻。非負。,,final-plays.js / outcome,recording.test.js / 8 UI fixtures（回帰検査）
+算出,DO07,キャッチ結果,02 L343,G02、G03、G08、G10,E07。No Contact→Missed、Contact+Secured→Secured、Contact+Dropped→Dropped、それ以外Unknown。,,final-plays.js / outcome,recording.test.js / 8 UI fixtures（回帰検査）
+分析候補,A-01,供給回数・種類,02 L130,S01,E01。総数は種類不明も含む。種類別は確定値。,N(E01)、Count(S01)、Share(S01),indicators.js / calculate(A-01),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-02,供給位置の分布,02 L131,S03、DS01、DS06,E01。P1有効。区画集計のみE18。,Map(P1)、Count(DS01)、Count(DS06),indicators.js / calculate(A-02),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-03,到達位置の分布,02 L132,S08、DS07、S10,E01。P6が供給終了条件を満たす。事象別はS10確定、区画はE18。,Map(P6)、Count(DS07)、Map(P6)をS10別,indicators.js / calculate(A-03),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-04,供給位置と到達位置の関係,02 L133,S03、S08,E01。P1・P6の両方が有効、P6が供給終了条件を満たす。,"Vector(P1,P6)",indicators.js / calculate(A-04),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-05,ボールの高さ,02 L134,S05,E01。最高到達点の定義一致。,Count(S05)、Share(S05),indicators.js / calculate(A-05),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-06,スイングの種類,02 L135,S01、S06,E01。キック供給のみ。Throw-inは非該当。,Count(S06)、Share(S06),indicators.js / calculate(A-06),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-07,供給位置とスイングの関係,02 L136,S01、S03、S06,E01。キック供給、P1・S06有効。,Map(P1)をS06別,indicators.js / calculate(A-07),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-08,供給距離・方向,02 L137,DS08、DS09,E01。P1・P6が供給終了条件を満たす。方向は非ゼロ変位。,Dist(DS08)、Dir(DS09)を別集計,indicators.js / calculate(A-08),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-09,供給から到達までの時間,02 L138,DS10,E01。t1・t6有効、P6が供給終了条件を満たす。,Dist(DS10),indicators.js / calculate(A-09),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-10,推定供給速度,02 L139,DS11,E01。P1・P6・t1・t6有効、DS10>0。,Dist(DS11),indicators.js / calculate(A-10),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-11,供給距離と到達時間の関係,02 L140,DS08、DS10,E01。両値有効、P6が供給終了条件を満たす。,"Pair(DS08,DS10)",indicators.js / calculate(A-11),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-12,供給位置とゴールの位置関係,02 L141,DS02、DS03、DS04、DS05,E01。各算出値の有効条件を個別に適用。,Dist(DS02)、Dist(DS03)、Dist(DS04)、Dist(DS05),indicators.js / calculate(A-12),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,A-13,偶発的接触の有無,02 L142,S07,E01。接触有無が確定。,Count(S07)、Share(S07),indicators.js / calculate(A-13),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-01,GK初期位置の分布,02 L149,G01,E01。P2が供給時点。,Map(P2),indicators.js / calculate(B-01),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-02,初期位置の前後方向,02 L150,DP01,E01。P2有効。,Dist(DP01),indicators.js / calculate(B-02),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-03,初期位置の左右方向,02 L151,DP02,E01。P2有効。,Dist(DP02),indicators.js / calculate(B-03),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-04,ゴール中央からの距離,02 L152,DP03,E01。P2有効。,Dist(DP03),indicators.js / calculate(B-04),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-05,供給位置別の初期位置,02 L153,S03、G01、DS06,E01。P1・P2有効。区画別はE18。,Map(P2)をDS06別。P1/P2の同一イベント対も表示可能,indicators.js / calculate(B-05),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-06,供給種類別の初期位置,02 L154,S01、G01,E01。S01・P2有効。,Map(P2)をS01別,indicators.js / calculate(B-06),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-07,供給位置とGK初期位置の距離,02 L155,DP04,E01。P1・P2有効。,Dist(DP04),indicators.js / calculate(B-07),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-08,到達位置とGK初期位置の距離,02 L156,DP05,E01。P2・P6有効、P6が供給終了条件を満たす。,Dist(DP05),indicators.js / calculate(B-08),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-09,ニア・ファー方向の位置傾向,02 L157,DP06,E01。供給サイド確定、供給サイドが有効であること。,Dist(DP06),indicators.js / calculate(B-09),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-10,ゴール開口角と初期位置,02 L158,DS05、G01、DP01、DP02,E01。角度・P2有効。,"Pair(DS05,DP01)、Pair(DS05,DP02)。開口角条件別Map(P2)",indicators.js / calculate(B-10),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-11,基準線に対する相対角度,02 L159,DP07、DP08,E01。各角度の有効条件を適用。,DP07は符号付き角度分布（折返しをまたぐ場合は単純平均を避ける）、Dist(DP08),indicators.js / calculate(B-11),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-12,基準線からの垂直距離,02 L160,DP09,E01。P1≠G、P2有効。,Dist(DP09),indicators.js / calculate(B-12),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-13,ゴール開口範囲内外の割合,02 L161,DP10,E01。三角形が退化せず、P2有効。,Count(DP10)、Rate(DP10=True),indicators.js / calculate(B-13),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,B-14,初期位置のばらつき,02 L162,G01、DP01、DP02,E01。P2有効。供給条件別比較を推奨。,SD(DP01)、SD(DP02)、Map(P2)。SDはn≥2,indicators.js / calculate(B-14),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-01,介入試行回数,02 L169,G02,E03。,N(Attempt),indicators.js / calculate(C-01),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-02,非介入回数,02 L170,G02,E02、None。,N(None),indicators.js / calculate(C-02),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-03,介入試行率,02 L171,G02,E02。,AR,indicators.js / calculate(C-03),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-04,供給当たり接触率,02 L172,G02、G03,E02。AttemptはG03確定。,SCR,indicators.js / calculate(C-04),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-05,供給位置別介入試行率,02 L173,S03、DS06、G02,E02、E18。P1有効。,ARをDS06別。区画内の試行数/判定済み供給数,indicators.js / calculate(C-05),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-06,到達位置別介入試行率,02 L174,S08、DS07、G02,E02、E18。P6が供給終了条件を満たす。,ARをDS07別。事後的な到達位置による分類,indicators.js / calculate(C-06),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-07,供給種類別介入試行率,02 L175,S01、G02,E02。S01確定。,ARをS01別。Attempt/Noneの100%構成,indicators.js / calculate(C-07),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-08,高さ別介入試行率,02 L176,S05、G02,E02。最高点方式に適合。,ARをS05別,indicators.js / calculate(C-08),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-09,スイング別介入試行率,02 L177,S01、S06、G02,E02。キック供給、S06確定。,ARをS06別,indicators.js / calculate(C-09),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-10,到達時間別介入試行率,02 L178,DS10、G02,E02。P6が供給終了条件を満たす。区間確定後。,ARをBin(DS10)別,indicators.js / calculate(C-10),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-11,推定供給速度別介入試行率,02 L179,DS11、G02,E02。DS10>0、区間確定後。,ARをBin(DS11)別,indicators.js / calculate(C-11),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-12,初期位置と介入試行の関係,02 L180,G01、G02,E02。P2有効。,Map(P2)をG02別。点数の違いを併記,indicators.js / calculate(C-12),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-13,初期位置から到達位置までの距離と介入試行,02 L181,DP05、G02,E02。P6が供給終了条件を満たす。,Dist(DP05)をG02別,indicators.js / calculate(C-13),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,C-14,相対位置と介入試行の関係,02 L182,DP07、DP08、G02,E02。各角度有効。,DP07の符号付き角度分布、Dist(DP08)をG02別,indicators.js / calculate(C-14),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-01,接触位置の分布,02 L189,G06,E03、E05。P4有効。,Map(P4),indicators.js / calculate(D-01),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-02,非接触試行位置の分布,02 L190,G04,E06。P3有効。,Map(P3),indicators.js / calculate(D-02),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-03,接触位置間距離,02 L191,DI02,E03、E05。P2・P4有効。,Dist(DI02),indicators.js / calculate(D-03),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-04,非接触試行位置間距離,02 L192,DI01,E06。P2・P3有効。,Dist(DI01),indicators.js / calculate(D-04),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-05,初期位置から接触位置への方向,02 L193,G01、G06、DI04、DI06,E03、E05。P2・P4有効。方向は非ゼロ変位。,"Vector(P2,P4)、Dir(DI04)、Dist(DI06各成分)",indicators.js / calculate(D-05),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-06,初期位置から非接触試行位置への方向,02 L194,G01、G04、DI03、DI05,E06。P2・P3有効。方向は非ゼロ変位。,"Vector(P2,P3)、Dir(DI03)、Dist(DI05各成分)",indicators.js / calculate(D-06),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-07,接触位置の前後・左右方向,02 L195,DI11、DI12,E03、E05。P4有効。,Dist(DI11)、Dist(DI12),indicators.js / calculate(D-07),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-08,ゴール中央から接触点までの距離,02 L196,DI13,E03、E05。P4有効。,Dist(DI13),indicators.js / calculate(D-08),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-09,エリア別介入回数,02 L197,DI14、G03,E18。E03+E05のP4とE06のP3を別集計。,Count(P4区画)、Count(P3区画)。率ではない,indicators.js / calculate(D-09),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-10,供給から接触までの時間,02 L198,DI08,E03、E05。t1・t4有効。,Dist(DI08),indicators.js / calculate(D-10),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-11,供給から非接触試行までの時間,02 L199,DI07,E06。t1・t3有効。,Dist(DI07),indicators.js / calculate(D-11),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-12,接触時の推定位置間変位速度,02 L200,DI10,E03、E05。P2・P4・t1・t4有効、DI08>0。,Dist(DI10),indicators.js / calculate(D-12),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-13,非接触試行時の推定変位速度,02 L201,DI09,E06。P2・P3・t1・t3有効、DI07>0。,Dist(DI09),indicators.js / calculate(D-13),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-14,接触位置間距離と接触時間の関係,02 L202,DI02、DI08,E03、E05。両値有効。,"Pair(DI02,DI08)",indicators.js / calculate(D-14),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-15,非接触試行距離と試行時間の関係,02 L203,DI01、DI07,E06。両値有効。,"Pair(DI01,DI07)",indicators.js / calculate(D-15),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,D-16,供給条件別の接触位置,02 L204,S01、S05、S06、G06,E03、E05。P4有効。選択した分類のみ必須。S06はキックのみ。,Map(P4)をS01/S05/S06のいずれかで分類,indicators.js / calculate(D-16),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-01,介入動作別回数,02 L211,G08,E03。動作不明を別表示。,Count(G08),indicators.js / calculate(E-01),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-02,介入動作の選択割合,02 L212,G08,E03。G08確定。,Share(G08),indicators.js / calculate(E-02),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-03,接触成立率,02 L213,G02、G03,E04。,CR,indicators.js / calculate(E-03),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-04,動作別接触成立率,02 L214,G03、G08,E04。G08確定。,CRをG08別,indicators.js / calculate(E-04),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-05,キャッチ確保率,02 L215,G08、DO07,E07。DO07確定。,CSR,indicators.js / calculate(E-05),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-06,キャッチ結果の内訳,02 L216,DO07,E07。Unknownを別表示。,Count(DO07)、Share(DO07),indicators.js / calculate(E-06),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-07,動作別接触位置,02 L217,G06、G08,E03、E05。P4・G08有効。,Map(P4)をG08別,indicators.js / calculate(E-07),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-08,高さ別の介入動作,02 L218,S05、G08,E03。両分類確定、最高点方式に適合。,"Cross(S05,G08)",indicators.js / calculate(E-08),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-09,スイング別の介入動作,02 L219,S01、S06、G08,E03。キック供給、両分類確定。,"Cross(S06,G08)",indicators.js / calculate(E-09),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-10,供給種類別の介入動作,02 L220,S01、G08,E03。両分類確定。,"Cross(S01,G08)",indicators.js / calculate(E-10),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-11,競合・干渉の内訳,02 L221,G09,E03。,Count(G09)、Share(G09),indicators.js / calculate(E-11),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-12,競合状況別の動作選択,02 L222,G08、G09,E03。両分類確定。,"Cross(G09,G08)",indicators.js / calculate(E-12),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-13,競合状況別接触成立率,02 L223,G03、G09,E04。G09確定。,CRをG09別,indicators.js / calculate(E-13),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,E-14,競合状況別キャッチ確保率,02 L224,G09、DO07,E07。両値確定。,CSRをG09別,indicators.js / calculate(E-14),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-01,パンチング距離,02 L231,DB01,E08、E10p。P4・P5有効。,Dist(DB01),indicators.js / calculate(F-01),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-02,パンチング方向,02 L232,DB02,E08、E10p。非ゼロ変位。,Dir(DB02),indicators.js / calculate(F-02),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-03,ディフレクション距離,02 L233,DB03,E09、E10p。P4・P5有効。,Dist(DB03),indicators.js / calculate(F-03),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-04,ディフレクション方向,02 L234,DB04,E09、E10p。非ゼロ変位。,Dir(DB04),indicators.js / calculate(F-04),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-05,接触後到達位置,02 L235,G11、DB10,E10p。区画はE18。アウト事象別の集計にはE10k。,Map(P5)。Count(DB10)は任意の表示候補,indicators.js / calculate(F-05),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-06,接触位置から到達位置への変位,02 L236,G06、G11、DB07,E10p。P4・P5有効。,"Vector(P4,P5)、Dist(DB07各成分)",indicators.js / calculate(F-06),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-07,接触前後の水平変位方向変化,02 L237,DB05、S07,E10p、E14。P1・P4・P5有効、両変位非ゼロ。,Dir(DB05)。瞬間的な反射角ではない,indicators.js / calculate(F-07),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-08,Goal Distance Gain（ゴール中央からの距離増加量）,02 L238,DB06,E10p。P4・P5有効。,Dist(DB06)。正=遠ざかる、負=近づく,indicators.js / calculate(F-08),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-09,接触後到達時間,02 L239,DB08,E10t。t4・t5有効。座標は不要。,Dist(DB08),indicators.js / calculate(F-09),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-10,接触後推定変位速度,02 L240,DB09,E10p、E10t。P4・P5有効、DB08>0。,Dist(DB09),indicators.js / calculate(F-10),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-11,接触位置とパンチング距離の関係,02 L241,G06、DI11、DI12、DB01,E08、E10p。,"Pair(DI11,DB01)、Pair(DI12,DB01)。Map(P4)にDB01を対応",indicators.js / calculate(F-11),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-12,供給条件別パンチング距離,02 L242,S01、S05、S06、DS11、DB01,E08、E10p。選択条件のみ有効。S06はキックのみ、DS11はP6が供給終了条件を満たす。,"Dist(DB01)をS05/S06別、Pair(DS11,DB01)。S01はS06の適用判定",indicators.js / calculate(F-12),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-13,競合状況別パンチング距離,02 L243,G09、DB01,E08、E10p。G09確定。,Dist(DB01)をG09別,indicators.js / calculate(F-13),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-14,接触前後のエリア変化,02 L244,DB11,E10p、E18。P4・P5有効。,"Cross(P4区画,P5区画)。任意の表示候補。アウト事象はG13で別管理",indicators.js / calculate(F-14),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,F-15,接触後到達事象の内訳,02 L245,G13,E10k。P5座標が欠けても事象が確定すれば利用可。,Count(G13)、Share(G13),indicators.js / calculate(F-15),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-01,Play 1の主体,02 L252,O01、O02,E11。主体が該当する事象のみ。,Count(O02[1])、Share(O02[1]),indicators.js / calculate(G-01),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-02,Play 1の動作,02 L253,O01、O03,E11。動作が該当する事象のみ。,Count(O03[1])、Share(O03[1]),indicators.js / calculate(G-02),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-03,Play 2の主体・動作,02 L254,O01、O02、O03,E12。主体・動作の適用条件を個別に判定。,"Count/Share(O02[2])、Count/Share(O03[2])。必要時のみCross(O02[2],O03[2])",indicators.js / calculate(G-03),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-04,攻撃終了・継続の割合,02 L255,O12、DO05,E13。最終O12確定。,AER、100−AER。Unknownは分母外,indicators.js / calculate(G-04),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-05,被シュート率,02 L256,DO01、DO05,E13。DO01確定。,OSR,indicators.js / calculate(G-05),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-06,失点率,02 L257,DO02、DO05,E13。DO02確定。,GCR,indicators.js / calculate(G-06),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-07,シュート結果の内訳,02 L258,O02、O03、O05,E11またはE12、E16。プレー単位、O05確定。,Count(O05)、Share(O05)。同一イベントの2シュートは2件,indicators.js / calculate(G-07),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-08,プレー中断・再開方法,02 L259,O01、O06、O07、O08、O09,E11またはE12、E15。中断確定。再開方法・側は個別に有効判定。,"Count(O08)、Count(O09)、Cross(O08,O09)。中断数は一意な事象数",indicators.js / calculate(G-08),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-09,失点形態,02 L260,O10、O11,E11またはE12、E17。O11確定。,Count(O11)、Share(O11)。OG含む,indicators.js / calculate(G-09),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-10,介入・非介入別の結果,02 L261,G02、O12、DO01、DO02、DO05,E02、E13。結果ごとに確定条件を適用。,AER/OSR/GCRをG02別。各率の分母を個別表示,indicators.js / calculate(G-10),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-11,接触成否別の結果,02 L262,G02、G03、O12、DO01、DO02、DO05,E04、E13。結果ごとに確定。,AER/OSR/GCRをG03別,indicators.js / calculate(G-11),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-12,介入動作別の結果,02 L263,G08、O12、DO01、DO02、DO05,E03、E13。G08確定、結果ごとに確定。,AER/OSR/GCRをG08別。非接触試行も含む。接触後のみならE05を追加,indicators.js / calculate(G-12),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-13,接触後到達位置と次の主体,02 L264,G11、G13、O01、O02,E10p、E11。Play 1がP5起点、主体が該当し確定。,Map(P5)をO02[1]別。アウト等はG13別件数で補足,indicators.js / calculate(G-13),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-14,接触後到達エリア別の結果,02 L265,DB10、O12、DO01、DO05,E10p、E18、E13。結果ごとに確定。,AER/OSRをDB10別,indicators.js / calculate(G-14),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-15,パンチング距離と次のプレー結果,02 L266,DB01、O01、O02、O03、O05、O08、O09、O12,E08、E10p、E11。Play 1がP5起点。分類ごとに該当・確定条件。,Dist(DB01)をPlay 1の主体/動作/シュート結果/再開側/Play 1時点攻撃状況別。別々に集計,indicators.js / calculate(G-15),recording.test.js / all candidate contracts（実行・重複検査）
+分析候補,G-16,Play 1からPlay 2までの時間,02 L267,DO03,E11、E12。両時刻有効、時間差≥0。,Dist(DO03),indicators.js / calculate(G-16),recording.test.js / all candidate contracts（実行・重複検査）
