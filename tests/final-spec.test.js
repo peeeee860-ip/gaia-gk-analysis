@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import * as C from '../core.js';
 import * as S from '../sessions.js';
 import { observedResults, editFinalPlay } from '../final-plays.js';
-import { punchAngle, gridCells } from '../analytics.js';
+import {derive} from '../measures.js';
+import {automaticAttackStatus} from '../final-plays.js';
+const punchAngle=e=>derive(e).DB05;
 import { codingConnections } from '../pitch.js';
 import { planWorkspaceMerge, projectPlayers, readWorkspaceBackup } from '../workspace-merge.js';
 
@@ -23,7 +25,8 @@ function scope(overrides={}){
   coordinates:{P1:point(18,5,1000),P2:point(2,34,1000),P6:point(9,30,3000)},
  },overrides));
 }
-const complete=event=>C.normalize({...event,coding_status:'COMPLETE'});
+// Simulate the analyst selecting the expected final status in these fixtures.
+const complete=event=>C.normalize({...event,coding_status:'COMPLETE',attack_status:event.attack_status??automaticAttackStatus(event.plays.at(-1))??event.plays.at(-1)?.attack_status??'UNKNOWN'});
 function plays(event, first={}, second) {
  event=C.normalize(event);
  Object.assign(event.plays[0],first);
@@ -50,15 +53,15 @@ test('T01/T02: eligible deliveries and long throw classification',()=>{
 });
 test('T03/T04/T06: boundary, outside lane, block and new action',()=>{
  const e=scope();
- for(const y of [13.84,54.16,33]){
+ for(const y of [13.85,54.15,33]){
   e.coordinates.P1=point(18,y,1000);
   assert.equal(C.side(e),'OUTSIDE');
   assert.ok(C.validate(plays(e,secure)).some(error=>error.includes('サイドレーン')));
  }
- for(const status of ['OUTSIDE_SIDE_LANE','BLOCKED_BEFORE_ENTRY','NEW_PLAY_BEFORE_ENTRY','UNKNOWN']){
-  e.supply_scope=status;const excluded=complete(e);
-  assertValid(excluded);assert.equal(C.inScope(excluded),false);
-  assert.deepEqual(Object.keys(excluded.coordinates),['P1']);
+ for(const y of [13.84,54.16]){
+  e.coordinates.P1=point(18,y,1000);
+  assertValid(plays(e,secure));
+  assert.ok(!C.steps(e).some(s=>s.key==='supply_scope'));
  }
 });
 test('T05: incidental deflection before clear catch preserves the trajectory flag and shared point',()=>{
@@ -91,11 +94,11 @@ test('T11/T19/T49: failed attempt body point and unknown attempt with incidental
  const e=scope({gk_participation:'ATTEMPT',contact_status:'NO_CONTACT',gk_action:'CATCH',pressure_status:'UNCONTESTED'});
  e.coordinates.P3=point(5,31,2800);
  const missed=plays(e,secure);assertValid(missed);
- assert.equal(missed.catch_completion,'MISSED');assert.ok(!missed.coordinates.P4&&!missed.coordinates.P5);
+ assert.equal(derive(missed).DO07,'MISSED');assert.ok(!missed.coordinates.P4&&!missed.coordinates.P5);
  const late=complete({...missed,coordinates:{...missed.coordinates,P3:point(5,31,3200)}});
  assert.ok(C.validate(late).some(error=>error.includes('介入試行は')));
- const unknown=plays(scope({gk_participation:'UNKNOWN',supply_end_type:'GK_TOUCH'}),{action:'DEFLECT',attack_status:'UNKNOWN'},{kind:'UNKNOWN'});
- assertValid(unknown);assert.equal(C.metrics([unknown]).intervention_rate.denominator,0);assert.ok(!unknown.coordinates.P3&&!unknown.coordinates.P4);
+ const unknown=plays(punch({gk_participation:'UNKNOWN'}),{actor:'OPPONENT',action:'DEFLECT',attack_status:'UNKNOWN'},{kind:'UNKNOWN'});
+ assertValid(unknown);assert.equal(C.metrics([unknown]).intervention_rate.denominator,0);assert.ok(!unknown.coordinates.P3&&unknown.coordinates.P4);
 });
 test('T12/T13/T45: volley goal, clearance and secure produce different results',()=>{
  const e=plays(scope({supply_end_type:'OPPONENT_TOUCH'}),{action:'SHOT',shot_result:'GOAL',scoring_team:'OPPONENT',goal_origin:'OPPONENT_SHOT'});
@@ -120,7 +123,7 @@ test('T14/T15/T46/T47: actual interruption retains its boundary, method and side
 test('T16/T17/T18/T48/T50: independent Play 2, maximum, unknown and terminal outcomes',()=>{
  const e=scope({supply_end_type:'OPPONENT_TOUCH'});
  const missing=plays(e,secure);
- assert.ok(C.validate(missing).some(x=>x.includes('Play 2')));
+ assertValid(missing);assert.equal(derive(missing).DO02,'UNKNOWN');
  const ends=[
   [{kind:'UNKNOWN'},'UNKNOWN'],
   [{kind:'TOUCH',actor:'OPPONENT',action:'DEFLECT',attack_status:'UNKNOWN',time_ms:5000},'UNKNOWN'],
@@ -165,8 +168,8 @@ test('T25/T26/T27/T28: correct denominators, zero and missing distances, angle e
  const e=punch();assert.ok(Number.isFinite(punchAngle(e)));
  for(const flag of ['YES','UNKNOWN'])assert.equal(punchAngle({...e,trajectory_modified:flag}),null);
  const valid=plays(scope(),secure);
- const selected=C.filterEvents([valid],{codebook_version:'0.4',trajectory_modified:'NO'});
- assert.equal(gridCells(selected).size,1);
+ const selected=C.filterEvents([valid],{codebook_version:C.FINAL_VERSION,trajectory_modified:'NO'});
+ assert.equal(selected.filter(x=>derive(x).DS06).length,1);
  assert.equal(C.playRows(selected)[0].outcome_definition,C.FINAL_OUTCOME);
 });
 test('T44: height confirmation creates provenance without rewriting legacy event',()=>{
@@ -180,7 +183,7 @@ function workspace({ suffix='',events=[],...extra }={}) {
  const p={player_id:'p'+suffix,player_name:'Fixture GK'};
  const s={...session,session_id:'s'+suffix,match_id:'m'+suffix,category:suffix?'B1':'A',roster_ids:[p.player_id]};
  const v={...video,video_id:'v'+suffix,session_id:s.session_id};
- return {schema_version:'0.3',players:[p],sessions:[s],videos:[v],events,revisions:[],session_drafts:{},draft:null,active_session_id:null,...extra};
+ return {schema_version:S.WORKSPACE_VERSION,players:[p],sessions:[s],videos:[v],events,revisions:[],session_drafts:{},draft:null,active_session_id:null,...extra};
 }
 function importFixture(){
  const data=workspace({suffix:'2'});
@@ -223,7 +226,7 @@ test('T30/T33: draft inherits old pitch and coverage without fabricating a perio
  assert.deepEqual(e.context.pitch,old.pitch);
  assert.equal(e.context.recording_coverage,'UNKNOWN');
  assert.equal(e.period,null);
- assert.equal(e.codebook_version,'0.4');
+ assert.equal(e.codebook_version,C.FINAL_VERSION);
 });
 
 test('T31/T51: Pages uses an explicit runtime manifest and keeps the public identity',async()=>{
@@ -240,14 +243,14 @@ test('T31/T51: Pages uses an explicit runtime manifest and keeps the public iden
   const content=await readFile(new URL(file,root),'utf8');
   for(const ref of content.matchAll(/(?:from\s+|(?:src|href)=)['"]\.\/([\w-]+\.(?:js|css))(\?v=[\w-]+)?['"]/g)) {
    assert.ok(files.includes(ref[1]),file+' references '+ref[1]+' outside the Pages manifest');
-   assert.equal(ref[2],'?v=20261216-all-records');
+   assert.equal(ref[2],'?v=recording-1');
   }
  }
  const pkg=JSON.parse(await readFile(new URL('package.json',root),'utf8'));
  const html=await readFile(new URL('index.html',root),'utf8');
- assert.equal(pkg.version,'0.3.0');
+ assert.equal(pkg.version,'1.0.0');
  assert.match(html,/<title>GAIA \| GK Intervention Studio<\/title>/);
- assert.match(html,/Codebook v0\.3/);
+ assert.match(html,/Codebook v1\.0/);
  assert.ok(!html.includes('playlistName'));
 });
 
@@ -412,17 +415,17 @@ test('Review 03: confirmed GK touch requires contact for attempts, while stored 
  assert.deepEqual(valid.coordinates.P4,valid.coordinates.P6);
  assert.equal(C.times(valid).contact,C.times(valid).supply_end);
  const e=punch({contact_status:'UNKNOWN'});
- const invalid=plays(e,{action:'DEFLECT',attack_status:'UNKNOWN'},{kind:'UNKNOWN'});
- assert.ok(C.validate(invalid).some(x=>x.includes('接触成立')));
+ const invalid=plays(e,{actor:'OPPONENT',action:'DEFLECT',attack_status:'UNKNOWN'},{kind:'UNKNOWN'});
+ assert.equal(invalid.contact_status,'CONTACT');
  assert.deepEqual(readWorkspaceBackup(JSON.parse(JSON.stringify(workspace({events:[invalid]})))).events[0],invalid);
  assert.ok(C.validate({...invalid,contact_status:'NO_CONTACT'}).some(x=>x.includes('接触成立')));
- const incidental=plays(scope({supply_end_type:'GK_TOUCH',gk_participation:'UNKNOWN'}),{action:'DEFLECT',attack_status:'UNKNOWN'},{kind:'UNKNOWN'});
+ const incidental=plays(punch({gk_participation:'UNKNOWN'}),{actor:'OPPONENT',action:'DEFLECT',attack_status:'UNKNOWN'},{kind:'UNKNOWN'});
  assertValid(incidental);
- assert.ok(!incidental.coordinates.P4);
+ assert.deepEqual(incidental.coordinates.P4,incidental.coordinates.P6);
 });
 
 test('Review 04: version changes clear only incompatible result, collection and definition-specific filters',()=>{
- const previous={codebook_version:'0.4',outcome_definition:C.FINAL_OUTCOME,collection:'ALL_SUPPLIES',
+ const previous={codebook_version:C.FINAL_VERSION,outcome_definition:C.FINAL_OUTCOME,collection:'ALL_SUPPLIES',
   outcome:'CHUO_CONTROL',attack_status:'ENDED',trajectory_modified:'NO',delivery_height:'HIGH_BALL',category:'A'};
  const older=C.compatibleFilters({...previous,codebook_version:'0.1'},previous.codebook_version);
  assert.deepEqual(older,{codebook_version:'0.1',category:'A'});

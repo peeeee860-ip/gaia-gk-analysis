@@ -1,5 +1,5 @@
-import {clone,uid,newEvent,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=20261216-all-records';
-export const WORKSPACE_VERSION='0.3';
+import {clone,uid,newEvent,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=recording-1';
+export const WORKSPACE_VERSION='1.0';
 export const CATEGORIES=['A','B1','B2'];
 export function sessionContext(session,player) {
  return {session_id:session.session_id,match_id:session.match_id,match_name:session.match_name,match_date:session.match_date,category:session.category??'',goalkeeper_id:player?.player_id??'',player_name:player?.player_name??'',team_name:session.category??'',opponent:session.opponent??'',competition:session.competition??'',competition_kind:session.competition_kind??'',competition_id:session.competition_id??'',match_stage:session.match_stage??'',recording_coverage:session.recording_coverage??'UNKNOWN',venue:session.venue??'',season_id:session.season_id??'',annotator_id:session.annotator_id??'analyst-01',pitch:clone(session.pitch),match_clock_offset_ms:0};
@@ -31,7 +31,7 @@ export function validateSessionEvent(event,sessions,players) {
 export function migrateWorkspace(input) {
  const data=clone(input);
  if(data.schema_version===WORKSPACE_VERSION)return data;
- if(data.schema_version==='0.2'){data.schema_version=WORKSPACE_VERSION;return data;}
+ if(['0.2','0.3'].includes(data.schema_version)){data.schema_version=WORKSPACE_VERSION;return data;}
  if(data.schema_version!=='0.1')throw Error('対応していないバックアップの形式です。');
  data.sessions=[];data.players=[];data.session_drafts={};
  const eventList=[...data.events,...(data.draft?[data.draft]:[])],byMatch=new Map();

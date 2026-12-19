@@ -10,7 +10,7 @@ const SHOTS = ['GOAL', 'SAVED', 'BLOCKED', 'OFF_TARGET', 'WOODWORK', 'UNKNOWN'];
 const ATTACK = ['ENDED', 'CONTINUED', 'UNKNOWN'];
 
 export function finalAnchor(event) {
-  const isContact = event.gk_participation === 'ATTEMPT' && event.contact_status === 'CONTACT';
+  const isContact = event.contact_status === 'CONTACT';
   if (isContact && event.catch_completion === 'SECURED') {
     return { source: 'GK_SECURED', kind: 'TOUCH', actor: 'CHUO_GK', action: 'SECURE',
       time_ms: event.contact_time_ms ?? event.coordinates.P4?.video_timestamp_ms ?? null };
@@ -105,9 +105,11 @@ function normalizePlay(play) {
 export function editFinalPlay(event, index, key, value) {
   const play = event.plays[index];
   if (play[key] === value) return;
-  if (key !== 'attack_status') {
+  // A corrected timestamp or participant does not invalidate an independent play.
+  // normalizeFinalPlays prunes the next play when the corrected event ends play.
+  if (['kind','action','shot_result','scoring_team'].includes(key)) {
     delete play.attack_status;
-    if (index === 0) event.plays = event.plays.slice(0, 1);
+    if (index === 0 && ['kind','action'].includes(key)) event.plays = event.plays.slice(0, 1);
     delete event.observation_end_ms;
   }
   if (['kind', 'action', 'shot_result'].includes(key)) {
@@ -128,39 +130,42 @@ export function editFinalPlay(event, index, key, value) {
 export function normalizeFinalPlays(event) {
   if (event.supply_scope !== 'CENTRAL_ENTRY') return event;
   const anchor = finalAnchor(event);
-  const signature = JSON.stringify(anchor);
+  const signature = JSON.stringify({...anchor,time_ms:undefined});
   let plays = Array.isArray(event.plays) ? event.plays : [];
-  if (event.play_anchor !== signature) {
+  if (event.play_anchor && event.play_anchor !== signature) {
+    delete event.attack_status;
     plays = [];
     delete event.observation_end_ms;
   }
   const first = normalizePlay({ ...plays[0], ...anchor });
   event.play_anchor = signature;
   event.plays = needsSecondPlay(first) ? [first, ...plays.slice(1).map(normalizePlay)] : [first];
-  const last = event.plays.at(-1);
-  const incomplete = isUnavailable(last);
-  event.observation_complete = incomplete ? 'VIDEO_UNAVAILABLE'
-    : !needsSecondPlay(first) || event.plays.length === 2 ? 'COMPLETE' : null;
-  event.attack_status = automaticAttackStatus(last) ?? last.attack_status ?? null;
+  if (!anchor.kind || anchor.kind==='UNKNOWN') event.plays=[];
+  delete event.observation_complete;
   return event;
 }
 
 export function validateFinalPlays(event) {
   const plays = event.plays;
-  if (!Array.isArray(plays) || !plays.length) return ['Play 1を記録してください。'];
+  if (!ATTACK.includes(event.attack_status)) return ['最終攻撃状況を選択してください。'];
+  if (!Array.isArray(plays)) return ['プレー記録が不正です。'];
+  if (!plays.length) return finalAnchor(event).kind==='UNKNOWN'?[]:['供給終了事象とプレーを確認してください。'];
+  const expected=automaticAttackStatus(plays.at(-1));
+  if(expected && expected!=='UNKNOWN' && event.attack_status!==expected)
+    return ['最終攻撃状況と終了事象が一致しません。'];
   const errors = [];
   const anchor = finalAnchor(event);
   if (plays.length > 2) errors.push('プレーは最大2件です。');
-  if (needsSecondPlay(plays[0]) && plays.length !== 2) errors.push('Play 2または映像不足を記録してください。');
+
   if (!needsSecondPlay(plays[0]) && plays.length !== 1) errors.push('終了後のプレーは記録できません。');
   let previous = null;
   for (const [index, play] of plays.entries()) {
     const at = 'Play ' + (index + 1) + '：';
     if (!KINDS.includes(play.kind)) errors.push(at + '事象を選択してください。');
-    if (!index && (play.source !== anchor.source || play.time_ms !== anchor.time_ms
+    if (!index && (play.source !== anchor.source || (play.time_ms != null && play.time_ms !== anchor.time_ms)
       || play.kind !== anchor.kind || (anchor.actor && play.actor !== anchor.actor)
       || (anchor.action && play.action !== anchor.action))) errors.push(at + '到達の記録と一致しません。');
-    if (play.time_ms != null && (!Number.isFinite(play.time_ms) || play.time_ms < event.scene_start_ms
+    if (play.time_ms != null && (!Number.isSafeInteger(play.time_ms) || play.time_ms < event.scene_start_ms
       || play.time_ms > event.scene_end_ms || (previous != null && play.time_ms <= previous))) {
       errors.push(at + '独立したプレーの時刻をシーン内で順に指定してください。');
     }
@@ -192,12 +197,38 @@ export function validateFinalPlays(event) {
         errors.push(at + '実際の中断に対応する再開方法・再開側を選択してください。');
       }
     }
-    if (!automaticAttackStatus(play) && !ATTACK.includes(play.attack_status)) errors.push(at + '攻撃状況を選択してください。');
+    if (index===0 && plays.length>1 && !automaticAttackStatus(play) && !ATTACK.includes(play.attack_status)) errors.push(at + '攻撃状況を選択してください。');
   }
   if (event.observation_end_ms != null && (!Number.isFinite(event.observation_end_ms)
     || event.observation_end_ms < (previous ?? event.scene_start_ms)
     || event.observation_end_ms > event.scene_end_ms)) errors.push('観測終了時刻を最後のプレー以降・シーン内に指定してください。');
   return errors;
+}
+
+export function outcome(e){
+  const plays=e.plays??[];
+  const seconds=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>=a?(b-a)/1000:null;
+  const goal=p=>p.kind==='GOAL'||p.shot_result==='GOAL';
+  const observed=p=>p.kind && p.kind!=='UNKNOWN' && (p.kind!=='TOUCH'||(p.action&&p.action!=='UNKNOWN'));
+  const closed=plays.length===2 || (plays.length===1 && !needsSecondPlay(plays[0]));
+  const unknown=plays.some(p=>!observed(p));
+  const confirmed=closed&&!unknown;
+  const shot=plays.some(p=>p.action==='SHOT'&&p.actor==='OPPONENT'||goal(p)&&p.scoring_team==='OPPONENT'&&p.goal_origin==='OPPONENT_SHOT');
+  const conceded=plays.some(p=>goal(p)&&p.scoring_team==='OPPONENT');
+  const unclear=v=>!v||v==='UNKNOWN';
+  const ambiguousShot=plays.some(p=>p.action==='SHOT'&&unclear(p.actor)||goal(p)&&
+    (unclear(p.scoring_team)||p.scoring_team==='OPPONENT'&&unclear(p.goal_origin)));
+  const ambiguousGoal=plays.some(p=>goal(p)&&unclear(p.scoring_team)||p.action==='SHOT'&&unclear(p.shot_result));
+  return {
+    DO01:shot?'YES':confirmed&&!ambiguousShot?'NO':'UNKNOWN',
+    DO02:conceded?'YES':confirmed&&!ambiguousGoal?'NO':'UNKNOWN',
+    DO03:plays.length===2&&plays.every(observed)?seconds(plays[0].time_ms,plays[1].time_ms):null,
+    DO04:plays.filter(observed).length,
+    DO05:confirmed?'COMPLETE':unknown?'UNKNOWN':'INCOMPLETE',
+    DO06:seconds(e.scene_start_ms,e.scene_end_ms),
+    DO07:e.gk_participation==='ATTEMPT'&&e.gk_action==='CATCH'?
+      e.contact_status==='NO_CONTACT'?'MISSED':e.contact_status==='CONTACT'?e.catch_completion??'UNKNOWN':'UNKNOWN':null
+  };
 }
 
 export function observedResults(events) {
@@ -207,19 +238,9 @@ export function observedResults(events) {
   const restarts = {};
   for (const event of events) {
     const plays = event.plays ?? [];
-    const unavailable = event.observation_complete !== 'COMPLETE' ||
-      plays.some(play=>play.kind==='UNKNOWN'||(play.kind==='TOUCH'&&
-        (play.action==='UNKNOWN'||(play.action==='SHOT'&&play.actor==='UNKNOWN'))));
-    const scoringUnknown = plays.some(play=>isGoal(play)&&play.scoring_team==='UNKNOWN');
-    const shotUnclear = plays.some(play=>play.action==='SHOT'&&play.shot_result==='UNKNOWN');
-    const opponentShot = plays.some(play=>
-      (play.action==='SHOT'&&play.actor==='OPPONENT') ||
-      (isGoal(play)&&play.scoring_team==='OPPONENT'&&play.goal_origin==='OPPONENT_SHOT'));
-    const uncertainDirectGoal = plays.some(play=>play.kind==='GOAL'&&
-      (play.scoring_team==='UNKNOWN'||(play.scoring_team==='OPPONENT'&&play.goal_origin==='UNKNOWN')));
-    const conceded = plays.some(play=>isGoal(play)&&play.scoring_team==='OPPONENT');
-    shot[opponentShot?'yes':unavailable||uncertainDirectGoal?'unknown':'no']++;
-    goal[conceded?'yes':unavailable||scoringUnknown||shotUnclear?'unknown':'no']++;
+    const d=outcome(event);
+    shot[d.DO01.toLowerCase()]++;
+    goal[d.DO02.toLowerCase()]++;
     attack[event.attack_status??'UNKNOWN']++;
     for (const play of plays) if(isInterrupted(play)) {
       const key = (play.restart_type??'UNKNOWN') + ' / ' + (play.restart_team??'UNKNOWN');

@@ -1,7 +1,8 @@
-import { FINAL_VERSION, FINAL_OUTCOME, FINAL_OPTIONS, QUESTIONS, isFinalEvent, finalSteps, normalizeFinalCoding } from './final-book.js?v=20261216-all-records';
-import { normalizeFinalPlays, validateFinalPlays, observedResults } from './final-plays.js?v=20261216-all-records';
+import {derive,analysis,rates} from './measures.js?v=recording-1';
+import { FINAL_VERSION, FINAL_OUTCOME, FINAL_OPTIONS, QUESTIONS, isFinalEvent, finalSteps, normalizeFinalCoding } from './final-book.js?v=recording-1';
+import { normalizeFinalPlays, validateFinalPlays, observedResults } from './final-plays.js?v=recording-1';
 export { FINAL_VERSION, FINAL_OUTCOME, isFinalEvent };
-import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=20261216-all-records';
+import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=recording-1';
 // GAIA v0.1 — source data and derived calculations are kept separate.
 export const VERSION = '0.1';
 export const CONFIDENCE = {CLEAR:'明確', ESTIMATED:'推定を含む', UNKNOWN:'判定不能'};
@@ -10,7 +11,7 @@ export const POINTS = {P1:'供給位置',P2:'GK初期位置',P3:'非接触の試
 export const COLORS = {P1:'#0072B2',P2:'#9B6500',P3:'#00845A',P4:'#D13338',P5:'#7758B5',P6:'#AD387B'};
 export const BOOK = {
  delivery_type:{label:'ボールの供給方法',options:{OPEN_PLAY_CROSS:'オープンプレーのクロス',CORNER_KICK:'コーナーキック',FREE_KICK:'フリーキック',THROW_IN:'スローイン',DIRECT_SHOT:'サイドからの直接シュート',OTHER_KICK:'その他のキック',UNKNOWN:'判別不能'}},
- delivery_height:{label:'介入直前のボールの高さ',options:{HIGH_BALL:'高い球：肩より上',MID_HEIGHT:'中間：膝より上〜肩以下',GROUND_BALL:'グラウンダー：膝以下',UNKNOWN:'判別不能'}},
+ delivery_height:{label:'供給軌道の最高点',options:{HIGH_BALL:'高い球：肩より上',MID_HEIGHT:'中間：膝より上〜肩以下',GROUND_BALL:'グラウンダー：膝以下',UNKNOWN:'判別不能'}},
  delivery_trajectory:{label:'ボールの軌道',options:{INSWING:'インスイング',OUTSWING:'アウトスイング',STRAIGHT:'ストレート',OTHER:'その他',UNKNOWN:'判別不能',NOT_APPLICABLE:'該当なし'}},
  prior_touch:{label:'GK介入前の他選手の接触',options:{NONE:'なし',TEAMMATE:'CHUOの接触あり',OPPONENT:'OPPONENTの接触あり',BOTH:'両チームの接触あり',UNKNOWN:'判別不能'}},
  gk_action:{label:'GKの介入動作',options:{CATCH:'キャッチ',PUNCH:'パンチング',DEFLECTION:'はじく・そらす',FOOT_CLEARANCE:'足によるクリア',OTHER:'その他',UNKNOWN:'判別不能'}},
@@ -123,7 +124,7 @@ const category=k=>({key:k,label:BOOK[k].label,type:'category'});
 const coord=k=>({key:k,label:POINTS[k],type:'coordinate'});
 export const interventionPoint=e=>e.contact_status==='CONTACT'?e.coordinates.P4:e.coordinates.P3;
 export function times(e) {return {delivery:e.delivery_time_ms??e.coordinates.P1?.video_timestamp_ms,intervention:e.intervention_time_ms??(e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):e.coordinates.P3?.video_timestamp_ms),contact:e.contact_status==='CONTACT'?(e.contact_time_ms??e.coordinates.P4?.video_timestamp_ms):null,destination:e.destination_time_ms??e.coordinates.P5?.video_timestamp_ms,supply_end:e.supply_end_time_ms??e.coordinates.P6?.video_timestamp_ms};}
-export function side(e) {const p=e.coordinates.P1;if(!isPoint(p))return 'UNKNOWN';const b=(e.context.pitch.width-40.32)/2;const epsilon=isFinalEvent(e)?1e-7:0; return p.y_m<b-epsilon?'LEFT':p.y_m>e.context.pitch.width-b+epsilon?'RIGHT':'OUTSIDE';}
+export function side(e) {const p=e.coordinates.P1;if(!isPoint(p))return 'UNKNOWN';if(isFinalEvent(e))return p.y_m<=13.84?'LEFT':p.y_m>=54.16?'RIGHT':'OUTSIDE';const b=(e.context.pitch.width-40.32)/2;const epsilon=isFinalEvent(e)?1e-7:0; return p.y_m<b-epsilon?'LEFT':p.y_m>e.context.pitch.width-b+epsilon?'RIGHT':'OUTSIDE';}
 export function validate(e,events=[],{allowStoredGKUnknown=false}={}) {
  const errors=[]; const add=s=>errors.push(s); const c=e.context;const final=isFinalEvent(e);
  if(e.delivery_curve_bend!=null&&(!Number.isFinite(e.delivery_curve_bend)||Math.abs(e.delivery_curve_bend)>.5))add('軌道の曲がり具合を確認してください。');
@@ -138,19 +139,21 @@ export function validate(e,events=[],{allowStoredGKUnknown=false}={}) {
  }
  for(const [id,p] of Object.entries(e.coordinates)) {
   if(!Object.hasOwn(POINTS,id)) {add('不明な座標種別です。');continue;}
+  if(final && p.video_timestamp_ms!=null && (!Number.isSafeInteger(p.video_timestamp_ms)||p.video_timestamp_ms<e.scene_start_ms||p.video_timestamp_ms>e.scene_end_ms))add(id+'の時刻が不正です。');
+  if(final && p.x_m>52.5)add(id+'は自陣半面の範囲外です。');
   if(p.missing_reason) {if(!Object.hasOwn(MISSING,p.missing_reason))add(`${id}の欠損理由が不正です。`); if(p.x_m!==null||p.y_m!==null)add(`${id}：欠損座標に数値が含まれています。`);continue;}
   if(!isPoint(p)||p.x_m<0||p.x_m>c.pitch.length||p.y_m<0||p.y_m>c.pitch.width) add(`${id}の座標が範囲外です。`);
   if(Math.abs(p.x_normalized-p.x_m/c.pitch.length)>1e-7||Math.abs(p.y_normalized-p.y_m/c.pitch.width)>1e-7||!Number.isFinite(p.x_normalized)||!Number.isFinite(p.y_normalized))add(`${id}の正規化座標が不正です。`);
   if((!final||p.video_timestamp_ms!=null)&&(!Number.isFinite(p.video_timestamp_ms)||p.video_timestamp_ms<e.scene_start_ms||p.video_timestamp_ms>e.scene_end_ms)) add(`${id}の映像時刻をシーン内に指定してください。`);
  }
  const t=times(e); if(!final&&(!Number.isFinite(t.delivery)||(hasAttempt(e)&&inScope(e)&&!Number.isFinite(t.intervention))))add('供給時刻・介入時刻を指定してください（座標欠損でも時刻は必要です）。');
- for(const [id,k]of [['P1','delivery'],['P3','intervention'],['P4','contact'],['P5','destination'],['P6','supply_end']])if(isPoint(e.coordinates[id])&&(e.coordinates[id].video_timestamp_ms??null)!==(t[k]??null))add(`${id}の時刻とイベント時刻が一致しません。`);
+ for(const [id,k]of [['P1','delivery'],['P3','intervention'],['P4','contact'],['P5','destination'],['P6','supply_end']])if((final?e.coordinates[id]:isPoint(e.coordinates[id]))&&(e.coordinates[id].video_timestamp_ms??null)!==(t[k]??null))add(`${id}の時刻とイベント時刻が一致しません。`);
  const stamps=[e.scene_start_ms,t.delivery,t.intervention,t.contact,t.destination,e.scene_end_ms].filter(Number.isFinite);
  if(stamps.some((v,i)=>i&&v<stamps[i-1])) add('供給・介入・接触・到達の時刻の前後関係を確認してください。');
  if(Number.isFinite(t.delivery)&&isPoint(e.coordinates.P2)&&t.delivery!==e.coordinates.P2.video_timestamp_ms)add('P1とP2は同じ供給時刻にしてください。');
  if(Number.isFinite(t.intervention)&&Number.isFinite(t.contact)&&t.intervention!==t.contact)add('P3とP4は同じ介入時刻にしてください。');
  if((!final||inScope(e))&&isPoint(e.coordinates.P1)&&e.coordinates.P1.x_m>c.pitch.length/2)add('供給位置は自陣ハーフコート内に指定してください。相手陣からのロングボールは対象外です。');
- if((!final||inScope(e))&&side(e)==='OUTSIDE')add('供給位置はサイドレーン内に指定してください（境界線上は対象外）。');
+ if((!final||inScope(e))&&side(e)==='OUTSIDE')add('供給位置はサイドレーン内に指定してください。');
  if(e.delivery_type==='THROW_IN'&&isPoint(e.coordinates.P1)&&Math.min(e.coordinates.P1.y_m,Math.abs(c.pitch.width-e.coordinates.P1.y_m))>0.01)add('スローインの供給位置はタッチライン上に指定してください。');
  if(isWindowEvent(e)&&e.gk_action==='CATCH'&&e.catch_completion==='SECURED'&&e.immediate_outcome!=='GK_POSSESSION') add('保持成立キャッチの直後結果は「GKが保持」です。');
  if(e.immediate_outcome==='GK_POSSESSION'&&e.contact_status==='NO_CONTACT')add('接触なしとGK保持は両立しません。');
@@ -171,6 +174,11 @@ export function validate(e,events=[],{allowStoredGKUnknown=false}={}) {
   if(e.gk_participation==='NONE'&&e.immediate_outcome==='GK_POSSESSION')add('GK非介入とGKによる保持は両立しません。');
  }
  if(final) {
+  if(!Number.isSafeInteger(e.scene_start_ms)||!Number.isSafeInteger(e.scene_end_ms))add('シーン時刻は整数msで記録してください。');
+  if(c.pitch.length!==105||c.pitch.width!==68)add('ピッチは105×68mです。');
+  const {P1,P2,P4,P6}=e.coordinates;
+  if((P1?.video_timestamp_ms??null)!==(P2?.video_timestamp_ms??null))add('供給時刻が一致しません。');
+  if(e.supply_end_type==='GK_TOUCH' && (e.contact_status!=='CONTACT'||!P4||!P6||['x_m','y_m','video_timestamp_ms','missing_reason'].some(k=>P4[k]!==P6[k]))) add('GK接触の位置・時刻を確認してください。');
   for(const stamp of Object.values(t))if(stamp!=null&&(!Number.isFinite(stamp)||stamp<e.scene_start_ms||stamp>e.scene_end_ms))add('イベント時刻をシーン内に指定してください。');
   if(inScope(e)) {
    if(Number.isFinite(t.supply_end)&&Number.isFinite(t.delivery)&&t.supply_end<t.delivery)add('最初の有効な到達は供給以降です。');
@@ -191,6 +199,12 @@ export function validate(e,events=[],{allowStoredGKUnknown=false}={}) {
 }
 export const distance=(a,b)=>isPoint(a)&&isPoint(b)?Math.hypot(b.x_m-a.x_m,b.y_m-a.y_m):null;
 export function derived(e) {
+ if(isFinalEvent(e)){
+  const d=derive(e);
+  return {starting_depth:d.DP01,contact_depth:d.DI11,contact_gap:d.DI02,failed_gap:d.DI01,
+    punch_distance:d.DB01,deflection_distance:d.DB03,punch_direction:d.DB02,
+    delivery_to_intervention:d.DI07??d.DI08,delivery_to_contact:d.DI08,contact_to_destination:d.DB08};
+ }
  const p=e.coordinates,t=times(e); const dt=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>a?(b-a)/1000:null;
  const disp=distance(p.P2,interventionPoint(e)), di=dt(t.delivery,t.intervention);
  return {starting_depth:isPoint(p.P2)?p.P2.x_m:null,contact_depth:e.contact_status==='CONTACT'&&isPoint(p.P4)?p.P4.x_m:null,gk_displacement:disp,contact_gap:e.contact_status==='CONTACT'?distance(p.P2,p.P4):null,failed_gap:e.contact_status==='NO_CONTACT'?distance(p.P2,p.P3):null,punch_distance:e.gk_action==='PUNCH'&&e.contact_status==='CONTACT'?distance(p.P4,p.P5):null,deflection_distance:e.gk_action==='DEFLECTION'&&e.contact_status==='CONTACT'?distance(p.P4,p.P5):null,punch_direction:e.gk_action==='PUNCH'&&isPoint(p.P4)&&isPoint(p.P5)&&distance(p.P4,p.P5)>0?Math.atan2(p.P5.y_m-p.P4.y_m,p.P5.x_m-p.P4.x_m)*180/Math.PI:null,delivery_to_intervention:di,delivery_to_contact:dt(t.delivery,t.contact),contact_to_destination:dt(t.contact,t.destination),displacement_speed:di!==null&&disp!==null?disp/di:null};
@@ -259,6 +273,12 @@ export function csv(rows) {if(!rows.length)return '\uFEFF';const keys=[...new Se
 export function eventRows(events) {return events.map(e=>{const {coordinates,context,confidence,...r}=e;return {...r,session_id:context.session_id,category:context.category??'',match_id:context.match_id,goalkeeper_id:context.goalkeeper_id,player_name:context.player_name,match_name:context.match_name,match_date:context.match_date,pitch_length_m:context.pitch.length,pitch_width_m:context.pitch.width,height_definition:e.height_definition??heightDefinition(e),arrival_definition:arrivalDefinition(e),outcome_definition:outcomeDefinition(e),competition_kind:context.competition_kind,competition_id:context.competition_id,match_stage:context.match_stage,recording_coverage:context.recording_coverage,collection_scope:isSupplyEvent(e)?'ALL_SUPPLIES':'GK_ATTEMPTS_ONLY',included:inScope(e),delivery_side:side(e),confidence:JSON.stringify(confidence),...exportedDerived(e)};});}
 export function coordinateRows(events) {return events.flatMap(e=>Object.entries(e.coordinates).map(([id,p])=>({event_id:e.event_id,video_id:e.video_id,session_id:e.context.session_id,category:e.context.category??'',match_id:e.context.match_id,goalkeeper_id:e.context.goalkeeper_id,original_goalkeeper_id:e.original_goalkeeper_id,codebook_version:e.codebook_version,arrival_definition:arrivalDefinition(e),coordinate_type:id,...p})));}
 export function summaryRows(events,key) {
+ if(events.every(isFinalEvent))return [...new Set(events.map(e=>e.context[key]))].map(id=>{
+  const rows=analysis(events.filter(e=>e.context[key]===id));
+  const out={[key]:id,deliveries:rows.length};
+  for(const [name,r] of Object.entries(rates(rows)))for(const [field,value] of Object.entries(r))out[name+'_'+field]=value;
+  return out;
+ });
  return [...new Set(events.map(event=>event.codebook_version))].flatMap(version=>
   summaryRowsForVersion(events.filter(event=>event.codebook_version===version),key)
    .map(row=>({codebook_version:version,...row})));
@@ -266,7 +286,7 @@ export function summaryRows(events,key) {
 function summaryRowsForVersion(events,key) {return [...new Set(events.map(e=>e.context[key]))].map(id=>{const a=events.filter(e=>e.context[key]===id),m=metrics(a),out={[key]:id,name:key==='category'?(id||'未設定'):a[0].context[key==='match_id'?'match_name':'player_name'],deliveries:m.deliveries,non_interventions:m.non_interventions,attempts:m.attempts,contacts:m.contacts,intervention_numerator:m.intervention_rate.numerator,intervention_denominator:m.intervention_rate.denominator,intervention_missing:m.intervention_rate.missing,intervention_rate:m.intervention_rate.value,next_play_records:a.filter(e=>e.coding_status==='COMPLETE'&&inScope(e)&&isNextEvent(e)).length,next_play_goals:a.filter(e=>e.coding_status==='COMPLETE'&&inScope(e)&&isNextEvent(e)&&primaryOutcome(e).key==='GOAL').length};if(a.some(isFinalEvent)){const result=observedResults(a.filter(e=>isFinalEvent(e)&&e.coding_status==='COMPLETE'&&inScope(e)));Object.assign(out,{observed_opponent_shots:result.shot.yes,observed_shot_unknown:result.shot.unknown,observed_goals:result.goal.yes,observed_goal_unknown:result.goal.unknown,attack_status_counts:result.attack,restart_counts:result.restarts});}for(const [k,v]of Object.entries(m.rates))for(const [j,n]of Object.entries(v))out[k+'_'+j]=n;for(const [k,v]of Object.entries(m.spatial).filter(([k])=>!['gk_displacement','displacement_speed'].includes(k)))for(const [j,n]of Object.entries(v))out[k+'_'+j]=n;return out;});}
 // Import is a replacement of the complete workspace, validated before touching storage.
 export function validateBackup(data) {
- if(!data||!['0.1','0.2','0.3'].includes(data.schema_version)||!Array.isArray(data.events)||!Array.isArray(data.videos)||!Array.isArray(data.revisions))throw Error('GAIAのバックアップJSONを指定してください。');
+ if(!data||!['0.1','0.2','0.3','1.0'].includes(data.schema_version)||!Array.isArray(data.events)||!Array.isArray(data.videos)||!Array.isArray(data.revisions))throw Error('GAIAのバックアップJSONを指定してください。');
  if(data.events.length>100000)throw Error('イベント数の上限を超えています。');
  const ids=new Set(),videoIds=new Set(data.videos.map(v=>v.video_id));
  if(videoIds.size!==data.videos.length)throw Error('映像IDが重複しています。');
@@ -297,6 +317,7 @@ BOOK.destination_type.options.GOAL='ゴール';
 export const heightDefinition = event => isFinalEvent(event) ? 'APEX_V1' : 'LEGACY_HEIGHT_UNCONFIRMED';
 export const arrivalDefinition = event => isFinalEvent(event) ? 'FIRST_VALID_ARRIVAL_V1' : isSupplyEvent(event) ? 'LEGACY_SUPPLY_ARRIVAL' : 'NOT_APPLICABLE';
 function exportedDerived(event) {
+ if(isFinalEvent(event))return derive(event);
  const result=derived(event);
  if(isFinalEvent(event)){delete result.gk_displacement;delete result.displacement_speed;}
  return result;

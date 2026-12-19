@@ -64,10 +64,10 @@ export function validatePlays(e){
  return errors;
 }
 export function primaryOutcome(e){
- if(!['0.3','0.4'].includes(e.codebook_version))return {key:e.goal_conceded==='YES'?'GOAL':e.immediate_outcome??'UNKNOWN',definition:'WINDOW_5S_V1'};
+ if(!['0.3','0.4','1.0'].includes(e.codebook_version))return {key:e.goal_conceded==='YES'?'GOAL':e.immediate_outcome??'UNKNOWN',definition:'WINDOW_5S_V1'};
  const p=e.plays?.[0];let key='UNKNOWN';
  if(p){if((p.kind==='GOAL'||p.shot_result==='GOAL')&&p.scoring_team==='OPPONENT')key='GOAL';else if(p.kind==='GOAL'||p.shot_result==='GOAL')key='OTHER_GOAL';else if(['OUT','STOPPAGE'].includes(p.kind))key='OUT_OF_PLAY';else if(p.kind==='TOUCH'){if(['SECURE','CARRY'].includes(p.action)&&p.actor?.startsWith('CHUO'))key='CHUO_CONTROL';else if(p.actor==='OPPONENT')key=p.action==='SHOT'?'OPPONENT_SHOT':'OPPONENT_PLAY';else if(p.actor?.startsWith('CHUO'))key='CHUO_PLAY';}}
- return {key,definition:e.codebook_version==='0.4'?'NEXT_TWO_PLAYS_V1':'NEXT_PLAY_V1'};
+ return {key,definition:e.codebook_version==='1.0'?'OBSERVED_TWO_V1':e.codebook_version==='0.4'?'NEXT_TWO_PLAYS_V1':'NEXT_PLAY_V1'};
 }
 export const OUTCOMES={GOAL:'失点',OTHER_GOAL:'その他・得点側不明のゴール',CHUO_CONTROL:'CHUO確保・コントロール',CHUO_PLAY:'CHUOのプレー',OPPONENT_SHOT:'OPPONENTシュート',OPPONENT_PLAY:'OPPONENTのプレー',OUT_OF_PLAY:'アウト',UNKNOWN:'判別不能',GK_POSSESSION:'GK確保（旧）',TEAM_POSSESSION:'CHUO保持（旧）',OPPONENT_POSSESSION:'OPPONENT保持（旧）',LOOSE_BALL:'ルーズ（旧）'};
 export const OUTCOME_COLORS={GOAL:'#c22b39',OTHER_GOAL:'#993f86',CHUO_CONTROL:'#08784d',CHUO_PLAY:'#167ba5',OPPONENT_SHOT:'#c36500',OPPONENT_PLAY:'#a87300',OUT_OF_PLAY:'#6659a5',UNKNOWN:'#777',GK_POSSESSION:'#08784d',TEAM_POSSESSION:'#08784d',OPPONENT_POSSESSION:'#a87300',LOOSE_BALL:'#777'};
