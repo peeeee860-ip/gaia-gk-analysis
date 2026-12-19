@@ -61,9 +61,11 @@ export function automaticAttackStatus(play) {
   return null;
 }
 
+const playAttackStatus = play => automaticAttackStatus(play) ?? play.attack_status;
+
 export function needsSecondPlay(play) {
   return !!play?.kind && !isInterrupted(play) && !isUnavailable(play)
-    && (automaticAttackStatus(play) ?? play.attack_status) !== 'ENDED';
+    && playAttackStatus(play) !== 'ENDED';
 }
 
 function normalizePlay(play) {
@@ -145,15 +147,18 @@ export function normalizeFinalPlays(event) {
   return event;
 }
 
-export function validateFinalPlays(event) {
+export function validateFinalPlays(event, {allowStoredAttackConflict=false}={}) {
   const plays = event.plays;
   if (!ATTACK.includes(event.attack_status)) return ['最終攻撃状況を選択してください。'];
   if (!Array.isArray(plays)) return ['プレー記録が不正です。'];
   if (!plays.length) return finalAnchor(event).kind==='UNKNOWN'?[]:['供給終了事象とプレーを確認してください。'];
-  const expected=automaticAttackStatus(plays.at(-1));
-  if(expected && expected!=='UNKNOWN' && event.attack_status!==expected)
-    return ['最終攻撃状況と終了事象が一致しません。'];
   const errors = [];
+  // Older backups allowed a manually recorded end to be followed by a final CONTINUED.
+  // Preserve readability of those records while requiring a correction when editing.
+  const ended = allowStoredAttackConflict ? automaticAttackStatus : playAttackStatus;
+  if (event.attack_status==='CONTINUED' && plays.some(play=>ended(play)==='ENDED')) {
+    errors.push('攻撃終了後に同じ攻撃を「継続」とすることはできません。プレーまたは最終攻撃状況を確認してください。');
+  }
   const anchor = finalAnchor(event);
   if (plays.length > 2) errors.push('プレーは最大2件です。');
 
@@ -205,26 +210,53 @@ export function validateFinalPlays(event) {
   return errors;
 }
 
+const unclear = value => value == null || value === '' || value === 'UNKNOWN';
+const observedPlay = play => KINDS.includes(play.kind) && !isUnavailable(play)
+  && (play.kind!=='TOUCH' || ACTIONS.includes(play.action) && !unclear(play.action));
+
+function unresolvedPlay(play) {
+  if (!observedPlay(play)) return true;
+  if (play.kind==='TOUCH' && unclear(play.actor)) return true;
+  if (isGoal(play)) return unclear(play.scoring_team)
+    || play.scoring_team==='OPPONENT' && unclear(play.goal_origin);
+  if (play.action==='SHOT' && (unclear(play.shot_result) || unclear(play.shot_stoppage))) return true;
+  if (play.action_stoppage==='UNKNOWN') return true;
+  return isInterrupted(play) && (unclear(play.restart_type) || unclear(play.restart_team)
+    || play.kind==='OUT' && unclear(play.out_boundary));
+}
+
+function observationStatus(event, plays) {
+  const [first,second] = plays;
+  if (!first) {
+    const arrival = event.contact_status==='CONTACT' ? event.destination_type : event.supply_end_type;
+    return arrival==='UNKNOWN'?'UNKNOWN':'INCOMPLETE';
+  }
+  const requiresSecond = needsSecondPlay(first);
+  if (unresolvedPlay(first)) return 'UNKNOWN';
+  // The existing Play 2 placeholder is what the UI saves for missing footage.
+  if (requiresSecond && (!second || isUnavailable(second))) return 'INCOMPLETE';
+  if (requiresSecond && unresolvedPlay(second)) return 'UNKNOWN';
+  return 'COMPLETE';
+}
+
 export function outcome(e){
   const plays=e.plays??[];
   const seconds=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&b>=a?(b-a)/1000:null;
-  const goal=p=>p.kind==='GOAL'||p.shot_result==='GOAL';
-  const observed=p=>p.kind && p.kind!=='UNKNOWN' && (p.kind!=='TOUCH'||(p.action&&p.action!=='UNKNOWN'));
-  const closed=plays.length===2 || (plays.length===1 && !needsSecondPlay(plays[0]));
-  const unknown=plays.some(p=>!observed(p));
-  const confirmed=closed&&!unknown;
-  const shot=plays.some(p=>p.action==='SHOT'&&p.actor==='OPPONENT'||goal(p)&&p.scoring_team==='OPPONENT'&&p.goal_origin==='OPPONENT_SHOT');
-  const conceded=plays.some(p=>goal(p)&&p.scoring_team==='OPPONENT');
-  const unclear=v=>!v||v==='UNKNOWN';
-  const ambiguousShot=plays.some(p=>p.action==='SHOT'&&unclear(p.actor)||goal(p)&&
+  const [first,second]=plays;
+  const closed=!!first&&(isInterrupted(first)||playAttackStatus(first)==='ENDED'||!!second);
+  // A metric may be known even if an unrelated required field is unknown.
+  const confirmed=closed&&plays.every(observedPlay);
+  const shot=plays.some(p=>p.action==='SHOT'&&p.actor==='OPPONENT'||isGoal(p)&&p.scoring_team==='OPPONENT'&&p.goal_origin==='OPPONENT_SHOT');
+  const conceded=plays.some(p=>isGoal(p)&&p.scoring_team==='OPPONENT');
+  const ambiguousShot=plays.some(p=>p.action==='SHOT'&&unclear(p.actor)||isGoal(p)&&
     (unclear(p.scoring_team)||p.scoring_team==='OPPONENT'&&unclear(p.goal_origin)));
-  const ambiguousGoal=plays.some(p=>goal(p)&&unclear(p.scoring_team)||p.action==='SHOT'&&unclear(p.shot_result));
+  const ambiguousGoal=plays.some(p=>isGoal(p)&&unclear(p.scoring_team)||p.action==='SHOT'&&unclear(p.shot_result));
   return {
     DO01:shot?'YES':confirmed&&!ambiguousShot?'NO':'UNKNOWN',
     DO02:conceded?'YES':confirmed&&!ambiguousGoal?'NO':'UNKNOWN',
-    DO03:plays.length===2&&plays.every(observed)?seconds(plays[0].time_ms,plays[1].time_ms):null,
-    DO04:plays.filter(observed).length,
-    DO05:confirmed?'COMPLETE':unknown?'UNKNOWN':'INCOMPLETE',
+    DO03:plays.length===2&&plays.every(observedPlay)?seconds(plays[0].time_ms,plays[1].time_ms):null,
+    DO04:plays.filter(observedPlay).length,
+    DO05:observationStatus(e,plays),
     DO06:seconds(e.scene_start_ms,e.scene_end_ms),
     DO07:e.gk_participation==='ATTEMPT'&&e.gk_action==='CATCH'?
       e.contact_status==='NO_CONTACT'?'MISSED':e.contact_status==='CONTACT'?e.catch_completion??'UNKNOWN':'UNKNOWN':null

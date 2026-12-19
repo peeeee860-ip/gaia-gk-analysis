@@ -351,6 +351,9 @@ $('#curveBend').oninput=()=>{mutation(ev=>ev.delivery_curve_bend=Number($('#curv
 $('#sideLanes').onchange=renderPitch;$('#pitchZoom').onchange=renderPitch;
 $('#helpButton').onclick=()=>$('#helpDialog').showModal();$('#closeHelp').onclick=()=>$('#helpDialog').close();
 $('#backupButton').onclick=backup;$('#importButton').onclick=()=>$('#jsonFile').click();$('#jsonFile').onchange=ev=>{importBackup(ev.target.files[0]);ev.target.value='';};
+function completedDatabaseEvents(){
+ return C.completedEvents(C.filterEvents(projectPlayers(state,state.events),dbFilter));
+}
 function exportCsvDataset(dataset,kind,prefix){
  const events=C.withHeightDefinitions(dataset,state.height_confirmations);
  const summaryKeys={matches:'match_id',players:'goalkeeper_id',categories:'category'};
@@ -361,11 +364,11 @@ function exportCsvDataset(dataset,kind,prefix){
  download(`${prefix}-${kind}.csv`,C.csv(rows),'text/csv;charset=utf-8');
 }
 $('#analysisJson').onclick=()=>{
- const events=analysis(C.filterEvents(projectPlayers(state,state.events),dbFilter));
+ const events=analysis(completedDatabaseEvents());
  download('gaia-analysis.json',JSON.stringify({kind:'analysis',schema_version:S.WORKSPACE_VERSION,events},null,2),'application/json');
 };
 $('#csvExport').onclick=()=>exportCsvDataset(
- C.filterEvents(projectPlayers(state,state.events),dbFilter),$('#csvType').value,'gaia');
+ completedDatabaseEvents(),$('#csvType').value,'gaia');
 
 for(const id of ['sessionFrom','sessionTo'])$('#'+id).onchange=renderSessions;
 $('#sessionList').onclick=event=>{if(event.target.closest('[data-session-sort]')){sessionDateDescending=!sessionDateDescending;renderSessions();$('[data-session-sort]').focus();}};
