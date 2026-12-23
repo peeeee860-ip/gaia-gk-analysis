@@ -83,7 +83,23 @@ function updateClock(){$('#videoTime').textContent=time(now());if($('#loopScene'
 function togglePlay(){if(!ready)return notify('再生できるMP4を選択してください。',true);if(video.paused)video.play().catch(err=>notify('再生を開始できません：'+err.message,true));else video.pause();}
 function checkVideo(){if(!ready||e().video_id!==activeVideo?.video_id){notify('このシーンに対応するMP4を選び直してください。',true);return false;}return true;}
 function tag(which){if(!checkVideo())return;mutation(ev=>{ev[which==='start'?'scene_start_ms':'scene_end_ms']=now();});tagging=which==='start';renderTimeline();}
-function renderTimeline(){const meta=state.videos.find(v=>v.video_id===e().video_id),duration=meta?.duration_ms??0;$('#sceneRange').textContent=`${time(e().scene_start_ms)} – ${time(e().scene_end_ms)}`;$('#timeline').innerHTML=duration?S.activeEvents(state).filter(x=>x.context.session_id===state.active_session_id&&x.video_id===e().video_id&&Number.isFinite(x.scene_start_ms)).map(x=>`<button class="${x.coding_status==='DRAFT'?'draft':''}" data-open="${esc(x.event_id)}" title="${esc(x.context.player_name)} ${time(x.scene_start_ms)}" style="left:${x.scene_start_ms/duration*100}%;width:${Math.max(.5,((x.scene_end_ms??x.scene_start_ms+1000)-x.scene_start_ms)/duration*100)}%"></button>`).join(''):'';}
+function renderTimeline(){
+ const draft=e();
+ const duration=state.videos.find(video=>video.video_id===draft.video_id)?.duration_ms;
+ $('#sceneRange').textContent=`${time(draft.scene_start_ms)} – ${time(draft.scene_end_ms)}`;
+ const scenes=Number.isFinite(duration)&&duration>0?S.activeEvents(state).filter(event=>
+  event.context.session_id===state.active_session_id&&event.video_id===draft.video_id&&
+  Number.isFinite(event.scene_start_ms)&&event.scene_start_ms<=duration&&
+  (event.scene_start_ms>=0||event.scene_end_ms>0)):[];
+
+ $('#timeline').innerHTML=scenes.map(event=>{
+  const start=Math.max(0,event.scene_start_ms);
+  const hasEnd=Number.isFinite(event.scene_end_ms)&&event.scene_end_ms>event.scene_start_ms;
+  const end=hasEnd?Math.min(event.scene_end_ms,duration):start;
+  const label=`${event.context.player_name||'シーン'} ${time(event.scene_start_ms)} – ${hasEnd?time(event.scene_end_ms):'終了未指定'}`;
+  return `<button type="button" class="${event.coding_status==='DRAFT'?'draft':''}" data-open="${esc(event.event_id)}" title="${esc(label)}" aria-label="${esc(label)}" style="--scene-start:${start/duration*100}%;--scene-span:${(end-start)/duration*100}%"></button>`;
+ }).join('');
+}
 function renderCoding(){
  if(!currentSession())return;renderIdentity();normalize();if(stepKey==='P3'&&e().contact_status==='CONTACT')stepKey=C.isSupplyEvent(e())&&e().supply_end_type==='GK_TOUCH'?'P6':'P4';const a=currentSteps();if(!a.some(s=>s.key===stepKey))stepKey=a[0].key;const s=currentStep(),i=a.findIndex(x=>x.key===s.key);
  $('#progressBar').style.width=`${(i+1)/a.length*100}%`;
