@@ -1,13 +1,13 @@
 ﻿区分,ID,名称,参照元,論理キーまたは直接参照,条件・定義（原文）,集計方法,実装先（実装時に記入）,テスト（実装時に記入）
 記録,C01,GK,03 L46,context.goalkeeper_id,Playerへの文字列ID,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
-記録,C02,試合,03 L47,context.match_id / match_name,試合ID・名称,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C02,試合,"03 L47 / 06 §§3,6",context.match_id / match_name / round_code / round_label,試合ID。新規試合名は対戦相手と大会段階から生成。,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験） / session-management.test.js
 記録,C03,対戦相手,03 L48,context.opponent,文字列,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
 記録,C04,カテゴリー,03 L49,context.category,カテゴリー識別値,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
-記録,C05,大会,03 L50,context.competition,文字列または既存大会参照,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C05,大会,06 §§3–4,context.competition_id / competition_kind / competition / match_stage / season_id,年度別大会・大会段階に従い大会と方式を設定。既存大会IDを保持。,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験） / session-management.test.js
 記録,C06,シーズン,03 L51,context.season_id,文字列,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
 記録,C07,試合日,03 L52,context.match_date,YYYY-MM-DD,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
-記録,C08,会場,03 L53,context.venue,文字列,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
-記録,C09,記録者,03 L54,context.annotator_id,記録者ID,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
+記録,C08,会場,"06 §§3,5",context.venue / venue_side,既存の会場文字列とHome/Away/Neutralを個別に保持。,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験） / session-management.test.js
+記録,C09,記録者,06 §5,context.annotator_id / workspace.analysts,アナリストIDに対応する氏名を出力時に解決。既存作者は保持。,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験） / session-management.test.js
 記録,C10,シーン開始・終了,03 L55,scene_start_ms / scene_end_ms,非負整数、開始≤終了,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
 記録,C11,記録確信度,03 L56,confidence / coordinates.*.confidence,項目・座標の確信度,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
 記録,C12,記録定義,03 L57,codebook_version,記録仕様の来歴,,sessions.js / app.js,final-spec.test.js / recording.test.js（関連試験）
@@ -202,3 +202,6 @@
 分析候補,G-14,接触後到達エリア別の結果,02 L265,DB10、O12、DO01、DO05,E10p、E18、E13。結果ごとに確定。,AER/OSRをDB10別,indicators.js / calculate(G-14),recording.test.js / all candidate contracts（実行・重複検査）
 分析候補,G-15,パンチング距離と次のプレー結果,02 L266,DB01、O01、O02、O03、O05、O08、O09、O12,E08、E10p、E11。Play 1がP5起点。分類ごとに該当・確定条件。,Dist(DB01)をPlay 1の主体/動作/シュート結果/再開側/Play 1時点攻撃状況別。別々に集計,indicators.js / calculate(G-15),recording.test.js / all candidate contracts（実行・重複検査）
 分析候補,G-16,Play 1からPlay 2までの時間,02 L267,DO03,E11、E12。両時刻有効、時間差≥0。,Dist(DO03),indicators.js / calculate(G-16),recording.test.js / all candidate contracts（実行・重複検査）
+改修条件,06-S01–S10,試合メタデータとマスター,06 §§3–5,sessions / analysts / context,大会・段階・開催区分・作者を保存,,sessions.js / app.js,session-management.test.js / Chrome
+改修条件,06-S11–S20,試合の削除・復元・再記録,06 §6,sessions.status / session_drafts / revisions,論理削除と原子的保存。復元時は同一自然キー競合を停止。,,sessions.js / app.js / storage.js,session-management.test.js / Chrome
+改修条件,06-S21–S28,バックアップ・出力・回帰,06 §§7–10,workspace 1.1 / analysis 1.1,分析は有効な親試合の対象内確定イベント。バックアップは全保存データ。,,recording.js / workspace-merge.js / core.js,session-management.test.js / Chrome
