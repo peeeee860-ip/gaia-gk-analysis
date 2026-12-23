@@ -2,7 +2,10 @@
   "type": "object",
   "properties": {
     "schema_version": {
-      "const": "1.0"
+      "enum": [
+        "1.0",
+        "1.1"
+      ]
     },
     "events": {
       "type": "array",
@@ -45,6 +48,51 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "venue_side": {
+            "enum": [
+              "HOME",
+              "AWAY",
+              "NEUTRAL",
+              null
+            ]
+          },
+          "round_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "round_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "annotator_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "DELETED"
+            ]
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "deleted_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
           }
         },
         "required": [
@@ -53,7 +101,41 @@
           "pitch",
           "roster_ids"
         ],
-        "additionalProperties": true
+        "additionalProperties": true,
+        "if": {
+          "properties": {
+            "status": {
+              "const": "DELETED"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        "then": {
+          "required": [
+            "deleted_at",
+            "deleted_by"
+          ],
+          "properties": {
+            "deleted_at": {
+              "type": "string"
+            },
+            "deleted_by": {
+              "type": "string"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "deleted_at": {
+              "type": "null"
+            },
+            "deleted_by": {
+              "type": "null"
+            }
+          }
+        }
       }
     },
     "players": {
@@ -156,6 +238,32 @@
     "exported_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "analysts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "analyst_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "analyst_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "analyst_id",
+          "analyst_name",
+          "created_at"
+        ],
+        "additionalProperties": true
+      }
     }
   },
   "required": [
@@ -221,6 +329,31 @@
             "match_id": {
               "type": "string",
               "minLength": 1
+            },
+            "venue_side": {
+              "enum": [
+                "HOME",
+                "AWAY",
+                "NEUTRAL",
+                null
+              ]
+            },
+            "round_code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "round_label": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "annotator_id": {
+              "type": "string"
             }
           },
           "required": [
@@ -756,6 +889,57 @@
       },
       "required": [],
       "additionalProperties": true
+    }
+  },
+  "if": {
+    "properties": {
+      "schema_version": {
+        "const": "1.1"
+      }
+    },
+    "required": [
+      "schema_version"
+    ]
+  },
+  "then": {
+    "required": [
+      "analysts"
+    ],
+    "properties": {
+      "sessions": {
+        "items": {
+          "required": [
+            "status"
+          ]
+        }
+      }
+    }
+  },
+  "else": {
+    "not": {
+      "anyOf": [
+        {
+          "required": [
+            "analysts"
+          ]
+        },
+        {
+          "properties": {
+            "sessions": {
+              "contains": {
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "const": "DELETED"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

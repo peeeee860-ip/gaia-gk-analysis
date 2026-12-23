@@ -1,11 +1,17 @@
-import {validateMergeReferences} from './workspace-merge.js?v=recording-1';
-import {validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=recording-1';
-import {validateWorkspace,WORKSPACE_VERSION} from './sessions.js?v=recording-1';
+import {projectPlayers,validateMergeReferences} from './workspace-merge.js?v=session-1';
+import {completedEvents,filterEvents,inScope,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=session-1';
+import {activeEvents,analystName,validateWorkspace,migrateWorkspace,WORKSPACE_VERSION} from './sessions.js?v=session-1';
 
 export function readRecording(data){
-  if(data?.schema_version!==WORKSPACE_VERSION||data.kind==='analysis')
-    throw Error('記録用バックアップ 1.0 を指定してください。既存データは変更しません。');
-  const result=validateWorkspace(validateBackup(data));
+  if(!['1.0',WORKSPACE_VERSION].includes(data?.schema_version)||data.kind==='analysis')
+    throw Error('記録用バックアップ 1.0 または 1.1 を指定してください。既存データは変更しません。');
+  const raw=validateBackup(data);
+  if(!Array.isArray(raw.sessions)||(raw.schema_version===WORKSPACE_VERSION&&
+     (!Array.isArray(raw.analysts)||raw.sessions.some(s=>!['ACTIVE','DELETED'].includes(s?.status)))))
+    throw Error('試合セッションまたはアナリストの形式が不正です。');
+  if(raw.schema_version==='1.0'&&(raw.sessions.some(s=>s?.status==='DELETED')||raw.analysts!==undefined))
+    throw Error('バックアップの版とセッション構造が一致しません。');
+  const result=validateWorkspace(migrateWorkspace(raw));
   const sessions=new Map(result.sessions.map(s=>[s.session_id,s]));
   const videos=new Map(result.videos.map(v=>[v.video_id,v]));
   for(const s of sessions.values()){
@@ -25,4 +31,15 @@ export function readRecording(data){
       throw Error('試合に紐付く映像が見つかりません。');
   }
   return result;
+}
+
+// Database exports share the same population. The backup path stores the full workspace.
+export function recordingExportEvents(workspace,filters){
+  return completedEvents(filterEvents(projectPlayers(workspace,activeEvents(workspace)),filters))
+    .filter(inScope).map(event=>{
+      const context=event.context;
+      return {...event,context:{...context,venue_side:context.venue_side??null,
+        round_code:context.round_code??null,round_label:context.round_label??null,
+        analyst_id:context.annotator_id??null,analyst_name:analystName(workspace,context.annotator_id)??null}};
+    });
 }

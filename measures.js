@@ -1,4 +1,4 @@
-import {outcome} from './final-plays.js?v=recording-1';
+import {outcome} from './final-plays.js?v=session-1';
 
 const finite=Number.isFinite;
 const valid=p=>p && !p.missing_reason && finite(p.x_m)&&finite(p.y_m)

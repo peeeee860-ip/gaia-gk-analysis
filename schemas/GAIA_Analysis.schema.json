@@ -5,7 +5,10 @@
       "const": "analysis"
     },
     "schema_version": {
-      "const": "1.0"
+      "enum": [
+        "1.0",
+        "1.1"
+      ]
     },
     "events": {
       "type": "array",
@@ -428,6 +431,43 @@
             "match_id": {
               "type": "string",
               "minLength": 1
+            },
+            "venue_side": {
+              "enum": [
+                "HOME",
+                "AWAY",
+                "NEUTRAL",
+                null
+              ]
+            },
+            "round_code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "round_label": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1
+            },
+            "annotator_id": {
+              "type": "string"
+            },
+            "analyst_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "analyst_name": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [

@@ -9,6 +9,6 @@ export async function load() {const db=await openStorage();return new Promise((r
 let queue=Promise.resolve();
 export function save(state) {
  const snapshot=structuredClone(state);
- const operation=queue.catch(()=>{}).then(async()=>{const db=await openStorage();await new Promise((resolve,reject)=>{const tx=db.transaction('workspace','readwrite');tx.objectStore('workspace').put(snapshot,'recording-1');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??new Error('保存が中断されました'));});});
+ const operation=queue.catch(()=>{}).then(async()=>{const db=await openStorage();await new Promise((resolve,reject)=>{const tx=db.transaction('workspace','readwrite');tx.objectStore('workspace').put(snapshot,'recording-1');tx.oncomplete=resolve;tx.onerror=event=>reject(tx.error??event?.target?.error??new Error('保存に失敗しました'));tx.onabort=()=>reject(tx.error??new Error('保存が中断されました'));});});
  queue=operation;return operation;
 }
