@@ -1,10 +1,7 @@
-import { clone, validateBackup } from './core.js?v=recording-1';
-import { migrateWorkspace, validateWorkspace, deletedEvents } from './sessions.js?v=recording-1';
+import { clone, validateBackup } from './core.js?v=session-1';
+import { migrateWorkspace, validateWorkspace, deletedEvents, isActive, sameMatch } from './sessions.js?v=session-1';
 
 const cleanName = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
-const matchKey = session => JSON.stringify([
-  session.category,session.match_date,cleanName(session.opponent),cleanName(session.match_name),
-]);
 const stable = value => {
   if (Array.isArray(value)) return value.map(stable);
   if (value && typeof value === 'object') {
@@ -38,7 +35,7 @@ export function validateMergeReferences(workspace) {
   }
   const revisions=new Set();
   const liveEventIds=new Set(workspace.events.map(event=>event.event_id));
-  const terminalRevisions=new Map();
+  const terminalRevisions=new Map(),sessionChanges=new Map();
   function checkEvent(event) {
     const context=event?.context;
     if (!context || !event.event_id) throw Error('イベントの参照が不正です。');
@@ -60,7 +57,15 @@ export function validateMergeReferences(workspace) {
   for (const revision of workspace.revisions) {
     if (!revision?.revision_id||revisions.has(revision.revision_id)) throw Error('修正履歴IDが不正または重複しています。');
     revisions.add(revision.revision_id);
-    if (revision.action==='DELETE'||revision.action==='RESTORE') {
+    if(revision.entity_type==='SESSION'&&['DELETE','RESTORE'].includes(revision.action)){
+      const id=revision.session_id;
+      const deleting=revision.action==='DELETE';
+      if(revision.event_id||!sessions.has(id)||revision.before?.session_id!==id||revision.after?.session_id!==id||
+         isActive(revision.before)!==deleting||isActive(revision.after)===deleting||
+         (deleting&&(revision.after.deleted_by!==revision.annotator_id||revision.after.deleted_at!==revision.changed_at)))
+        throw Error('試合セッションの削除・復元履歴が不正です。');
+      sessionChanges.set(id,revision);
+    } else if (revision.action==='DELETE'||revision.action==='RESTORE') {
       const id=revision.event_id;
       const validShape=revision.action==='DELETE'
         ? revision.before?.event_id===id&&revision.after==null
@@ -78,6 +83,12 @@ export function validateMergeReferences(workspace) {
       }
     }
   }
+  for(const session of sessions.values()){
+    const change=sessionChanges.get(session.session_id);
+    if((!isActive(session)&&(!change||change.action!=='DELETE'||
+        session.deleted_at!==change.after.deleted_at||session.deleted_by!==change.after.deleted_by))||
+       (isActive(session)&&change?.action==='DELETE'))throw Error('試合の削除状態と履歴が一致しません。');
+  }
   for(const [id,action] of terminalRevisions){
     if(action==='DELETE'&&liveEventIds.has(id))throw Error('削除履歴と現在のイベントが矛盾しています：'+id);
     if(action==='RESTORE'&&!liveEventIds.has(id))throw Error('復元履歴に対応するイベントがありません：'+id);
@@ -86,13 +97,14 @@ export function validateMergeReferences(workspace) {
 
 export function planWorkspaceMerge(current, incoming, { playerMatches={}, distinctSessions=[] }={}) {
   const proposed = clone(current);
+  proposed.analysts??=[];
   validateMergeReferences(incoming);
   const conflicts = [], duplicateCandidates = [], playerCandidates = [], notices = [];
   const counts={};
   const deleted=new Set(deletedEvents(current).map(revision=>revision.event_id));
   const currentPlayers = new Map(current.players.map(player=>[player.player_id,player]));
   const currentMatches = new Map(current.sessions.map(session=>[session.match_id,session]));
-  const existingByKey = new Map(current.sessions.map(session=>[matchKey(session),session]));
+  const activeMatches = current.sessions.filter(isActive);
   const distinct = new Set(distinctSessions);
   const addCount=collection=>counts[collection]={added:0,skipped:0};
   const aliases=Object.assign(Object.create(null),current.player_aliases??{});
@@ -106,7 +118,7 @@ export function planWorkspaceMerge(current, incoming, { playerMatches={}, distin
   function append(collection, idKey, accept=()=>true, equivalent=same) {
     const tally=addCount(collection);
     const index=new Map(proposed[collection].map(record=>[record[idKey],record]));
-    for (const record of incoming[collection]) {
+    for (const record of incoming[collection]??[]) {
       const id=record[idKey];
       const prior=index.get(id);
       if (!accept(record,prior)) {
@@ -138,17 +150,34 @@ export function planWorkspaceMerge(current, incoming, { playerMatches={}, distin
   for(const [id,target] of Object.entries(incoming.player_aliases??{})) applyAlias(id,target);
   proposed.player_aliases = Object.fromEntries(Object.entries(aliases));
 
+  append('analysts','analyst_id',(analyst,prior)=>{
+    if(!prior&&proposed.analysts.some(a=>a.analyst_name===analyst.analyst_name))
+      notices.push('同名のアナリストを別IDで保持します：'+analyst.analyst_name+'（'+analyst.analyst_id+'）');
+    return true;
+  },(left,right)=>left.analyst_name===right.analyst_name);
   append('sessions','session_id',(session,prior)=>{
-    if(prior) return true;
+    if(prior){
+      if(isActive(prior)!==isActive(session)){
+        conflicts.push('同一の試合セッションに有効・削除状態の競合があります：'+session.match_name);
+        return false;
+      }
+      return true;
+    }
     if(currentMatches.has(session.match_id)){
       conflicts.push('別セッションが同じ試合IDを使用しています：'+session.match_name);
       return false;
     }
-    const match=existingByKey.get(matchKey(session));
-    if(match) duplicateCandidates.push({ incoming:session, existing:match, confirmed:distinct.has(session.session_id) });
-    else existingByKey.set(matchKey(session),session);
-    return !match || distinct.has(session.session_id);
-  });
+    if(!isActive(session))return true;
+    const matches=activeMatches.filter(existing=>sameMatch(existing,session));
+    if(matches.some(match=>match.round_code&&session.round_code&&match.competition_id&&session.competition_id)){
+      conflicts.push('同じ試合の有効なセッションが複数あります：'+session.match_name);
+      return false;
+    }
+    if(matches.length)duplicateCandidates.push({incoming:session,existing:matches[0],confirmed:distinct.has(session.session_id)});
+    if(matches.length&&!distinct.has(session.session_id))return false;
+    activeMatches.push(session);
+    return true;
+  },(left,right)=>same({...left,status:left.status??'ACTIVE'},{...right,status:right.status??'ACTIVE'}));
   append('videos','video_id');
   append('events','event_id',event=>{
     if(!deleted.has(event.event_id))return true;

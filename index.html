@@ -5,7 +5,7 @@
 <meta name="description" content="GAIA — ゴールキーパーの介入を、映像とピッチで記録するローカル分析スタジオ。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>GAIA | GK Intervention Studio</title>
-<link rel="stylesheet" href="./styles.css?v=recording-1"><script type="module" src="./app.js?v=recording-1"></script>
+<link rel="stylesheet" href="./styles.css?v=session-guide-1"><script type="module" src="./app.js?v=session-guide-1"></script>
 </head>
 <body>
 <header class="topbar">
@@ -20,7 +20,7 @@
 </header>
 <div class="intro"><h1 id="pageTitle">Match Sessions</h1><span class="version">v1.0</span></div>
 <main>
-<section id="sessionsView" class="view"><div class="panel"><div class="panel-head"><div><h2>Sessions</h2><p class="muted">試合情報と登録GKを設定してから記録を開始します。</p></div><button id="createSession" class="primary">試合セッションを作成</button></div><div class="session-toolbar"><label>カテゴリー<select id="sessionCategoryFilter"><option value="">すべて</option><option>A</option><option>B1</option><option>B2</option></select></label><label>検索<input id="sessionSearch" placeholder="試合名・GK名・対戦相手"></label><label>開始日<input id="sessionFrom" type="date"></label><label>終了日<input id="sessionTo" type="date"></label></div><div id="sessionList" class="table-wrap"></div></div></section>
+<section id="sessionsView" class="view"><div class="panel"><div class="panel-head"><div><h2>Sessions</h2><p class="muted">試合情報と登録GKを設定してから記録を開始します。</p></div><button id="createSession" class="primary">試合セッションを作成</button><button id="showDeletedSessions">削除した試合セッション</button></div><div class="session-toolbar"><label>カテゴリー<select id="sessionCategoryFilter"><option value="">すべて</option><option>A</option><option>B1</option><option>B2</option></select></label><label>検索<input id="sessionSearch" placeholder="試合名・GK名・対戦相手"></label><label>開始日<input id="sessionFrom" type="date"></label><label>終了日<input id="sessionTo" type="date"></label></div><div id="sessionList" class="table-wrap"></div></div></section>
 <section id="studioView" class="view" hidden>
  <div id="noSessionHint" class="panel empty">先に試合セッションを作成してください。<br><button data-view="sessions">試合セッションを開く</button></div>
  <div id="sceneIdentity" class="panel scene-identity"></div>
@@ -63,7 +63,86 @@
   <li>元の供給への試行、接触、技術、競合を分けます。キャッチ確保・中断・映像不足などで早期終了し、継続・未確定で映像が続く場合はPlay 2を記録します。最終攻撃状況を選択してください。</li>
   <li>担当試合が重複しないJSONは「JSONを追加統合」、全データの置き換えは「JSONを復元」を使います。</li>
   </ol><p>Hudlで抽出した候補には漏れがあり得ます。</p></details><p>Space 再生/停止、←/→ 約1コマ、Shift + ←/→ 5秒、T シーン開始/終了、1〜9 選択、Enter 次へ、Backspace 戻る、Esc 下書きを保存して最初のステップへ、⌘/Ctrl + S 下書き保存。</p><p>映像の再生はブラウザのコーデック対応に依存します。データは端末・ブラウザ・公開URLごとに保存されます。プライベートモードやブラウザデータ削除で失われる場合があります。同じURLの複数タブ同時編集は避けてください。</p><p>フレーム送りは目安です。精密なフレーム単位の検証、自動認識、KDE、信頼区間、分析者間一致度はこのMVPには含みません。</p></dialog>
-<dialog id="sessionDialog"><form id="sessionForm"><div class="dialog-head"><h2 id="sessionDialogTitle">試合セッションを作成</h2><button type="button" id="closeSessionDialog">閉じる</button></div><div class="form-grid"><label>カテゴリー<select id="sessionCategory" required><option value="">選択してください</option><option>A</option><option>B1</option><option>B2</option></select></label><label>試合日<input id="sessionDate" type="date" required></label><label class="wide">試合名<input id="sessionName" required maxlength="120" placeholder="対戦相手・大会など"></label><label>対戦相手<input id="sessionOpponent"></label><label>試合区分<select id="sessionCompetitionKind"></select></label><label>登録大会<select id="sessionCompetitionId"></select></label><label class="wide">大会名・年度別名称<input id="sessionCompetition" placeholder="リーグ名、年度・回数付きの大会名など"></label><label>大会内の方式<select id="sessionStage"></select></label><label>会場<input id="sessionVenue"></label><label>シーズン<input id="sessionSeason"></label><label>ピッチ全長（m）<input id="sessionLength" type="number" min="33" max="150" step="0.01" value="105" required></label><label>ピッチ全幅（m）<input id="sessionWidth" type="number" min="40.32" max="120" step="0.01" value="68" required></label><label>分析者名・ID<input id="sessionAnnotator" value="analyst-01" required></label><div class="wide"><h3>この試合に登録するGK</h3><div id="sessionRosterChoices" class="roster-choices"></div></div><label class="wide">新しいGKを登録（1行に1人）<textarea id="sessionNewPlayers" rows="3" placeholder="登録済みのGKは上から選択できます"></textarea></label></div><p id="sessionEditNote" class="field-note"></p><div id="sessionFormError" class="error-box" hidden></div><div class="dialog-actions"><button class="primary" id="submitSession" type="submit">登録して記録開始</button></div></form></dialog>
+<dialog id="sessionDialog" aria-labelledby="sessionDialogTitle">
+ <form id="sessionForm">
+  <div class="dialog-head"><h2 id="sessionDialogTitle">試合セッションを作成</h2><div class="session-dialog-tools"><button type="button" id="openSessionGuide" aria-haspopup="dialog">入力ルール</button><button type="button" id="closeSessionDialog" autofocus>閉じる</button></div></div>
+  <div class="form-grid">
+   <label>カテゴリー<select id="sessionCategory" required><option value="">選択してください</option><option>A</option><option>B1</option><option>B2</option></select></label>
+   <label>試合日<input id="sessionDate" type="date" required><small class="session-hint" id="sessionDateHint" data-hint-for="sessionDate">実際に試合が行われた日</small></label>
+   <label>シーズン<input id="sessionSeason" inputmode="numeric" required><small class="session-hint" id="sessionSeasonHint" data-hint-for="sessionSeason">例：2026（西暦4桁）</small></label>
+   <label>大会<select id="sessionCompetitionId"></select></label>
+   <label id="sessionRoundField">節・大会段階<select id="sessionRound"></select><small class="session-hint" id="sessionRoundHint" data-hint-for="sessionRound">選択した大会に対応する節・大会段階を選択</small></label>
+   <label id="sessionLeagueRoundField" hidden>節番号<input id="sessionLeagueRound" type="number" min="1" step="1"><small class="session-hint" id="sessionLeagueRoundHint" data-hint-for="sessionLeagueRound">例：8 → 第8節</small></label>
+   <label>対戦相手<input id="sessionOpponent" list="sessionOpponents"><datalist id="sessionOpponents"></datalist><small class="session-hint" id="sessionOpponentHint" data-hint-for="sessionOpponent"></small></label>
+   <label>開催区分<select id="sessionVenueSide"><option value="">選択してください</option><option value="HOME">Home</option><option value="AWAY">Away</option><option value="NEUTRAL">Neutral</option></select><small class="session-hint" id="sessionVenueSideHint" data-hint-for="sessionVenueSide"></small></label>
+   <p id="sessionLegacy" class="wide field-note" hidden></p>
+   <div class="wide">試合名 <output id="sessionName" aria-live="polite"></output><small class="session-hint" id="sessionNameHint" data-hint-for="sessionName">対戦相手と大会段階から自動生成</small><p class="field-note">ピッチ 105 × 68 m</p></div>
+   <label>アナリスト<select id="sessionAnnotator"></select><small class="session-hint" id="sessionAnnotatorHint" data-hint-for="sessionAnnotator">本名で登録。登録済みの場合は再登録不要。</small></label>
+   <label id="sessionNewAnalystField" hidden>新しいアナリストの本名<input id="sessionNewAnalyst"></label>
+   <div class="wide"><h3 id="sessionRosterTitle">この試合に登録するGK</h3><div id="sessionRosterChoices" class="roster-choices" role="group" aria-labelledby="sessionRosterTitle"></div><small class="session-hint" id="sessionRosterHint" data-hint-for="sessionRosterChoices">対象試合のGKを1人以上選択</small></div>
+   <label class="wide">新しいGKを登録（1行に1人）<textarea id="sessionNewPlayers" rows="3" placeholder="登録済みのGKは上から選択できます"></textarea></label>
+  </div>
+  <p id="sessionEditNote" class="field-note"></p><div id="sessionFormError" class="error-box" role="alert" hidden></div>
+  <div class="dialog-actions"><button class="primary" id="submitSession" type="submit">登録して記録開始</button></div>
+ </form>
+</dialog>
+<dialog id="sessionGuideDialog" aria-labelledby="sessionGuideTitle">
+ <div class="dialog-head">
+  <h2 id="sessionGuideTitle">GAIA 試合セッション作成時の入力ルール</h2>
+  <button type="button" id="closeSessionGuide" autofocus>閉じる</button>
+ </div>
+ <div class="session-guide-body" role="region" aria-label="入力ルール本文" tabindex="0">
+  <p>データの統合・分析時に表記ゆれが発生しないよう、以下のルールに従って入力してください。</p>
+  <h3>① 基本情報</h3>
+  <dl class="session-guide-fields">
+   <dt>カテゴリー</dt><dd>A・B1・B2から選択</dd>
+   <dt>試合日</dt><dd>実際に試合が行われた日</dd>
+   <dt>シーズン</dt><dd>大会年度を西暦4桁で入力（例：2026）</dd>
+   <dt>大会</dt><dd>該当する大会を選択</dd>
+   <dt>対戦相手</dt><dd>正式なチーム名称</dd>
+   <dt>節・大会段階</dt><dd>該当する選択肢・節番号を入力</dd>
+   <dt>開催区分</dt><dd>Home・Away・Neutralから選択</dd>
+   <dt>アナリスト</dt><dd>本名で登録・選択</dd>
+   <dt>GK</dt><dd>該当するGKを登録・選択</dd>
+  </dl>
+  <h3>② 対戦相手の表記</h3>
+  <p>大学名は省略せず、正式名称で入力してください。</p>
+  <ul>
+   <li>明治 → 明治大学</li>
+   <li>日大 → 日本大学</li>
+   <li>流経大 → 流通経済大学</li>
+   <li>東国大 → 東京国際大学</li>
+  </ul>
+  <p>Iリーグでは、U-22A・U-22Bなどのチーム識別名称も省略しないでください。</p>
+  <h3>③ 大会・節の入力</h3>
+  <p>Aカテゴリーの対象大会</p>
+  <ul id="sessionGuideCompetitions"></ul>
+  <p id="sessionGuideMissingSeason" hidden>入力したシーズンの大会マスターを確認できません。シーズンと対象大会を確認してください。</p>
+  <p>大会を選択した後、該当する節・大会段階を選択してください。</p>
+  <p>B1・B2カテゴリーはIリーグに自動設定されるため、該当する節番号を入力してください。</p>
+  <p>練習試合は記録対象外です。</p>
+  <h3>④ 開催区分</h3>
+  <dl class="session-guide-fields">
+   <dt>Home</dt><dd data-guide-venue="HOME">中央大学のホーム開催</dd>
+   <dt>Away</dt><dd data-guide-venue="AWAY">対戦相手のホーム開催</dd>
+   <dt>Neutral</dt><dd data-guide-venue="NEUTRAL">どちらのホームでもない中立地開催</dd>
+  </dl>
+  <h3>⑤ アナリスト・GKの登録</h3>
+  <p>初回のみ本名で登録し、2回目以降は登録済みの名前を選択してください。同一人物を重複して登録しないようにしてください。</p>
+  <h3>⑥ 注意事項</h3>
+  <ul>
+   <li>試合名は自動生成されるため、手入力は不要です。</li>
+   <li>同じ試合を重複して作成しないでください。</li>
+   <li>試合全体の記録をやり直す場合は、元のセッションを削除してから新規作成してください。</li>
+   <li>入力内容が不明な場合は、自己判断で入力せず確認してください。</li>
+  </ul>
+ </div>
+</dialog>
+<dialog id="deletedSessionsDialog">
+ <div class="dialog-head"><h2>削除した試合セッション</h2><button id="closeDeletedSessions">閉じる</button></div>
+ <div id="deletedSessionsError" class="error-box" role="alert" hidden></div>
+ <div id="deletedSessionsList"></div>
+</dialog>
 <dialog id="deletedDialog"><div class="dialog-head"><h2>削除したシーン</h2><button id="closeDeleted">閉じる</button></div><p>削除したシーンは再読み込み後もここから復元できます。</p><div id="deletedList"></div></dialog>
  <dialog id="mergeBackupDialog">
  <div class="dialog-head"><h2>JSON追加統合の確認</h2><button id="mergeBackupCancel">閉じる</button></div>

@@ -1,6 +1,6 @@
-import {analysis,rates,directionBin} from './measures.js?v=recording-1';
-import {describe,isPoint} from './core.js?v=recording-1';
-import {isInterrupted,automaticAttackStatus} from './final-plays.js?v=recording-1';
+import {analysis,rates,directionBin} from './measures.js?v=session-1';
+import {describe,isPoint} from './core.js?v=session-1';
+import {isInterrupted,automaticAttackStatus} from './final-plays.js?v=session-1';
 
 // One line per family in 02. Spaces separate IDs, commas independent outputs.
 // @ groups by a known field, + pairs values within the same event.
