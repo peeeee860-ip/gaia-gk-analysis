@@ -236,6 +236,7 @@ test('T31/T51: Pages uses an explicit runtime manifest and keeps the public iden
  const match=workflow.match(/cp (.+) _site\//);
  assert.ok(match,'Pages manifest is explicit');
  const files=match[1].split(/\s+/);
+ const manifestVersions={'app.js':'?v=session-guide-1','styles.css':'?v=mp4-preview-1'};
  assert.ok(files.includes('index.html'));
  assert.ok(files.every(file=>/^(?:\.nojekyll|[\w-]+\.(?:html|css|js))$/.test(file)));
  for(const file of files) {
@@ -243,7 +244,7 @@ test('T31/T51: Pages uses an explicit runtime manifest and keeps the public iden
   const content=await readFile(new URL(file,root),'utf8');
   for(const ref of content.matchAll(/(?:from\s+|(?:src|href)=)['"]\.\/([\w-]+\.(?:js|css))(\?v=[\w-]+)?['"]/g)) {
    assert.ok(files.includes(ref[1]),file+' references '+ref[1]+' outside the Pages manifest');
-   assert.equal(ref[2],['app.js','styles.css'].includes(ref[1])?'?v=session-guide-1':'?v=session-1');
+   assert.equal(ref[2],manifestVersions[ref[1]]??'?v=session-1');
   }
  }
  const pkg=JSON.parse(await readFile(new URL('package.json',root),'utf8'));
