@@ -1,6 +1,6 @@
-import {projectPlayers,validateMergeReferences} from './workspace-merge.js?v=session-1';
-import {completedEvents,filterEvents,inScope,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=session-1';
-import {activeEvents,analystName,validateWorkspace,migrateWorkspace,WORKSPACE_VERSION} from './sessions.js?v=session-1';
+import {projectPlayers,validateMergeReferences} from './workspace-merge.js?v=ja-1';
+import {completedEvents,filterEvents,inScope,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=ja-1';
+import {activeEvents,analystName,validateWorkspace,migrateWorkspace,WORKSPACE_VERSION} from './sessions.js?v=ja-1';
 
 export function readRecording(data){
   if(!['1.0',WORKSPACE_VERSION].includes(data?.schema_version)||data.kind==='analysis')

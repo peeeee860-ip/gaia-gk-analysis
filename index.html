@@ -5,7 +5,7 @@
 <meta name="description" content="GAIA — ゴールキーパーの介入を、映像とピッチで記録するローカル分析スタジオ。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>GAIA | GK Intervention Studio</title>
-<link rel="stylesheet" href="./styles.css?v=timeline-1"><script type="module" src="./app.js?v=timeline-1"></script>
+<link rel="stylesheet" href="./styles.css?v=timeline-1"><script type="module" src="./app.js?v=ja-1"></script>
 </head>
 <body>
 <header class="topbar">
@@ -55,12 +55,12 @@
 </main>
 <footer class="app-footer"><span>GAIA / GOALKEEPER AERIAL INTERVENTION ANALYSIS</span><span>Manual coding · Local processing · Codebook v1.0</span></footer>
 <div id="toast" class="toast" role="status" hidden></div>
-<dialog id="helpDialog"><div class="dialog-head"><h2>GAIAの使い方</h2><button id="closeHelp">閉じる</button></div><ol><li>先に試合セッションを作成し、「記録開始」から「MP4を選択」で映像を開きます。</li><li>試合セッションにカテゴリー（A・B1・B2）、試合情報、登録GKを保存します。各シーンでは登録GKの名前を選びます。</li><li>開始・終了をマークし、事前選別した供給の種類・位置、GK初期位置、供給終了事象を記録します。</li><li>座標ステップでは該当する時刻へ映像を移動し、ピッチ上をクリック。マーカーはドラッグで修正できます。P1/P2と、同じGK接触を表すP6/P4は時刻を共有します。</li><li>会場座標のまま入力する場合は「180°反転」を設定。X・Y両軸を変換して自陣ゴールを上に揃えます。</li><li>新規シーンでは独立したアクションを最大2件記録します。旧バックアップは変換せず保管してください。</li><li>確認画面から保存すると、Event Databaseに反映されます。間違えた入力は「元に戻す」「やり直す」で修正できます。シーンを削除した場合は「削除したシーン」から復元できます。</li><li>JSONを定期的に書き出してください。再起動後は同じMP4を選び直します。</li></ol><details><summary>最終仕様の入力手順</summary><ol>
+<dialog id="helpDialog"><div class="dialog-head"><h2>GAIAの使い方</h2><button id="closeHelp">閉じる</button></div><ol><li>先に試合セッションを作成し、「記録開始」から「MP4を選択」で映像を開きます。</li><li>試合セッションにカテゴリー（A・B1・B2）、試合情報、登録GKを保存します。各シーンでは登録GKの名前を選びます。</li><li>開始・終了をマークし、事前選別した供給の種類・位置、GK初期位置、供給終了事象を記録します。</li><li>座標ステップでは該当する時刻へ映像を移動し、ピッチ上をクリック。マーカーはドラッグで修正できます。P1/P2と、同じGK接触を表すP6/P4は時刻を共有します。</li><li>会場座標のまま入力する場合は「180°反転」を設定。X・Y両軸を変換して自陣ゴールを上に揃えます。</li><li>新規シーンでは独立したプレーを最大2件記録します。旧バックアップは変換せず保管してください。</li><li>確認画面から保存すると、Event Databaseに反映されます。間違えた入力は「元に戻す」「やり直す」で修正できます。シーンを削除した場合は「削除したシーン」から復元できます。</li><li>JSONを定期的に書き出してください。再起動後は同じMP4を選び直します。</li></ol><details><summary>最終仕様の入力手順</summary><ol>
   <li>HudlでOPPONENTの Crosses、Corners、Free Kicksを抽出し、重複タグと対象外の供給を除きます。Crossesに含まれたロングスローは映像で判別します。</li>
   <li>クリップをプレイリストにまとめ、MP4をダウンロードします。同じMP4を端末から選択すると、映像内の時刻でコーディングできます。</li>
   <li>元の供給が供給側のサイドレーンラインを内側へ越えたか確認します。高さは供給軌道の最高点です。偶発的な接触の有無は補助項目で記録します。</li>
   <li>最初の有効な接触・アウト・ゴール・プレー停止を記録します。相手の独立したシュート後のセーブは、そのシュートの結果に記録します。</li>
-  <li>元の供給への試行、接触、技術、競合を分けます。キャッチ確保・中断・映像不足などで早期終了し、継続・未確定で映像が続く場合はPlay 2を記録します。最終攻撃状況を選択してください。</li>
+  <li>元の供給に触れようとしたか、触れたか、GKの動作、競り合い・干渉を分けて記録します。キャッチ確保・中断・映像不足などで早期終了し、継続・未確定で映像が続く場合はPlay 2を記録します。観測終了時の相手の攻撃状況を選択してください。</li>
   <li>担当試合が重複しないJSONは「JSONを追加統合」、全データの置き換えは「JSONを復元」を使います。</li>
   </ol><p>Hudlで抽出した候補には漏れがあり得ます。</p></details><p>Space 再生/停止、←/→ 約1コマ、Shift + ←/→ 5秒、T シーン開始/終了、1〜9 選択、Enter 次へ、Backspace 戻る、Esc 下書きを保存して最初のステップへ、⌘/Ctrl + S 下書き保存。</p><p>映像の再生はブラウザのコーデック対応に依存します。データは端末・ブラウザ・公開URLごとに保存されます。プライベートモードやブラウザデータ削除で失われる場合があります。同じURLの複数タブ同時編集は避けてください。</p><p>フレーム送りは目安です。精密なフレーム単位の検証、自動認識、KDE、信頼区間、分析者間一致度はこのMVPには含みません。</p></dialog>
 <dialog id="sessionDialog" aria-labelledby="sessionDialogTitle">

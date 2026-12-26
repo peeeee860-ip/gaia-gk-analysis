@@ -1,5 +1,5 @@
-import { clone, validateBackup } from './core.js?v=session-1';
-import { migrateWorkspace, validateWorkspace, deletedEvents, isActive, sameMatch } from './sessions.js?v=session-1';
+import { clone, validateBackup } from './core.js?v=ja-1';
+import { migrateWorkspace, validateWorkspace, deletedEvents, isActive, sameMatch } from './sessions.js?v=ja-1';
 
 const cleanName = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 const stable = value => {

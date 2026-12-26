@@ -1,8 +1,8 @@
 import {derive,analysis,rates} from './measures.js?v=session-1';
-import { FINAL_VERSION, FINAL_OUTCOME, FINAL_OPTIONS, QUESTIONS, isFinalEvent, finalSteps, normalizeFinalCoding } from './final-book.js?v=session-1';
+import { FINAL_VERSION, FINAL_OUTCOME, FINAL_OPTIONS, FINAL_POINTS, isFinalEvent, finalSteps, normalizeFinalCoding } from './final-book.js?v=ja-1';
 import { normalizeFinalPlays, validateFinalPlays, observedResults } from './final-plays.js?v=session-1';
 export { FINAL_VERSION, FINAL_OUTCOME, isFinalEvent };
-import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=session-1';
+import {normalizePlays, validatePlays, primaryOutcome} from './plays.js?v=ja-1';
 // GAIA v0.1 — source data and derived calculations are kept separate.
 export const VERSION = '0.1';
 export const CONFIDENCE = {CLEAR:'明確', ESTIMATED:'推定を含む', UNKNOWN:'判定不能'};
@@ -39,7 +39,9 @@ export const isSupplyEvent=e=>[SUPPLY_VERSION,NEXT_VERSION,FINAL_VERSION].includ
 export const inScope=e=>!isSupplyEvent(e)||e.supply_scope==='CENTRAL_ENTRY';
 export const hasAttempt=e=>!isSupplyEvent(e)||e.gk_participation==='ATTEMPT';
 export const observationStart=e=>hasAttempt(e)?times(e).intervention:(e.supply_end_time_ms??e.coordinates.P6?.video_timestamp_ms);
-export const label = (key,val) => BOOK[key]?.options[val] ?? MISSING[val] ?? val ?? '未入力';
+export const label = (key,val,event) => (event && isFinalEvent(event) && BOOK[key]
+ ? optionsFor(event,key)[val] : BOOK[key]?.options[val]) ?? MISSING[val] ?? val ?? '未入力';
+export const pointsFor = event => isFinalEvent(event) ? FINAL_POINTS : POINTS;
 export const uid = () => globalThis.crypto.randomUUID();
 export const clone = a => structuredClone(a);
 export const isPoint = p => p && !p.missing_reason && Number.isFinite(p.x_m) && Number.isFinite(p.y_m);
@@ -134,7 +136,7 @@ export function validate(e,events=[],{allowStoredGKUnknown=false,allowStoredAtta
  if(!e.video_id) add('MP4を読み込み、映像を紐付けてください。');
  if(!Number.isFinite(e.scene_start_ms)||!Number.isFinite(e.scene_end_ms)||e.scene_start_ms<0||e.scene_end_ms<=e.scene_start_ms) add('シーン終了は開始より後に指定してください。');
  for(const s of steps(e)) {
-  if(s.type==='category'&&!Object.hasOwn(optionsFor(e,s.key),e[s.key])) add(`${s.label}を入力してください。`);
+  if(s.type==='category'&&!Object.hasOwn(optionsFor(e,s.key),e[s.key])) add(s.label.endsWith('？')?`「${s.label}」に回答してください。`:`${s.label}を入力してください。`);
   if(s.type==='coordinate' && (!e.coordinates[s.key]||e.coordinates[s.key].missing_reason==='NOT_CODED')) add(`${s.label}を入力するか、欠損理由を選んでください。`);
  }
  for(const [id,p] of Object.entries(e.coordinates)) {
@@ -319,13 +321,13 @@ export function optionsFor(e,key){
  if(isFinalEvent(e)){
   if(key==='delivery_type'){delete options.DIRECT_SHOT;delete options.OTHER_KICK;options.THROW_IN='ロングスロー';}
   if(key==='supply_scope')Object.assign(options,{OUTSIDE_SIDE_LANE:'供給位置が対象のサイドレーン外',NEW_PLAY_BEFORE_ENTRY:'別の独立したプレーで内側へ進入した'});
-  if(['supply_end_type','destination_type'].includes(key))options.STOPPAGE='その他のプレー停止';
+  if(['supply_end_type','destination_type'].includes(key))options.STOPPAGE='その他のプレー中断';
  }
  if((isNextEvent(e)||isFinalEvent(e))&&['supply_end_type','destination_type'].includes(key))delete options.STOPPED;
  return options;
 }
 BOOK.supply_scope={label:'サイドレーンから内側への供給',options:{CENTRAL_ENTRY:'内側の帯に届いた（進入した）',BLOCKED_BEFORE_ENTRY:'内側へ届く前にブロックされた',OUTSIDE_CENTRAL:'ブロック以外で内側に届かなかった',UNKNOWN:'判別不能'}};
-BOOK.trajectory_modified={label:QUESTIONS.trajectory_modified,options:FINAL_OPTIONS.trajectory_modified};
+BOOK.trajectory_modified={label:'供給中に偶発的な接触があったか？',options:{YES:'接触あり',NO:'接触なし',UNKNOWN:'判別不能'}};
 BOOK.supply_end_type.options.GOAL='ゴール';
 BOOK.destination_type.options.GOAL='ゴール';
 

@@ -1,4 +1,4 @@
-import {clone,uid,newEvent,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=session-1';
+import {clone,uid,newEvent,validateBackup,FINAL_VERSION,FINAL_OUTCOME} from './core.js?v=ja-1';
 
 const rounds = (codes, stage) => Object.fromEntries(
   Object.entries(codes).map(([code, label]) => [code, {label, stage}]),
