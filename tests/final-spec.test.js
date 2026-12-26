@@ -236,7 +236,7 @@ test('T31/T51: Pages uses an explicit runtime manifest and keeps the public iden
  const match=workflow.match(/cp (.+) _site\//);
  assert.ok(match,'Pages manifest is explicit');
  const files=match[1].split(/\s+/);
- const manifestVersions={'app.js':'?v=timeline-1','styles.css':'?v=timeline-1'};
+ const manifestVersions={...Object.fromEntries(['app.js','core.js','final-book.js','play-ui.js','plays.js','sessions.js','recording.js','workspace-merge.js','indicators.js'].map(file=>[file,'?v=ja-1'])),'styles.css':'?v=timeline-1'};
  assert.ok(files.includes('index.html'));
  assert.ok(files.every(file=>/^(?:\.nojekyll|[\w-]+\.(?:html|css|js))$/.test(file)));
  for(const file of files) {
