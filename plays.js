@@ -1,10 +1,10 @@
 // Next-play facts are separate from historical five-second assessments.
 export const KINDS={TOUCH:'選手の接触・プレー',OUT:'アウトオブプレー',GOAL:'ゴール',UNKNOWN:'映像不足・判別不能'};
-export const ACTORS={CHUO_GK:'CHUO GK',CHUO:'CHUO フィールド選手',OPPONENT:'OPPONENT',UNKNOWN:'判別不能'};
-export const ACTIONS={SECURE:'コントロール・確保',CARRY:'コントロールして運ぶ',PASS:'パス',CLEARANCE:'クリア',SHOT:'シュート',DEFLECT:'はじく・そらす',OTHER:'その他の接触',UNKNOWN:'判別不能'};
-export const SHOTS={GOAL:'ゴール',SAVED:'GKが防いだ',BLOCKED:'選手がブロック',OFF_TARGET:'枠外',WOODWORK:'ポスト・バー',UNKNOWN:'判別不能'};
-export const GOAL_ORIGINS={OPPONENT_SHOT:'OPPONENTのシュート',OWN_GOAL:'CHUOのオウンゴール',OTHER:'その他',UNKNOWN:'判別不能'};
-export const RESTARTS={CHUO:'CHUO',OPPONENT:'OPPONENT',UNKNOWN:'判別不能'};
+export const ACTORS={CHUO_GK:'中央大学GK',CHUO:'中央大学のフィールド選手',OPPONENT:'相手選手',UNKNOWN:'判別不能'};
+export const ACTIONS={SECURE:'ボールを収める',CARRY:'ボールを運ぶ',PASS:'パス',CLEARANCE:'クリア',SHOT:'シュート',DEFLECT:'はじく・そらす',OTHER:'その他の接触',UNKNOWN:'判別不能'};
+export const SHOTS={GOAL:'ゴール',SAVED:'GKがセーブ',BLOCKED:'選手がブロック',OFF_TARGET:'枠外',WOODWORK:'ポスト・クロスバー',UNKNOWN:'判別不能'};
+export const GOAL_ORIGINS={OPPONENT_SHOT:'相手のシュート',OWN_GOAL:'中央大学のオウンゴール',OTHER:'その他',UNKNOWN:'判別不能'};
+export const RESTARTS={CHUO:'中央大学',OPPONENT:'相手',UNKNOWN:'判別不能'};
 export const isTerminal=p=>p&&(['OUT','GOAL','UNKNOWN'].includes(p.kind)||p.action==='SECURE'||p.shot_result==='GOAL');
 export function anchor(e){
  const p=e.coordinates??{},contact=e.gk_participation==='ATTEMPT'&&e.contact_status==='CONTACT';
@@ -69,5 +69,5 @@ export function primaryOutcome(e){
  if(p){if((p.kind==='GOAL'||p.shot_result==='GOAL')&&p.scoring_team==='OPPONENT')key='GOAL';else if(p.kind==='GOAL'||p.shot_result==='GOAL')key='OTHER_GOAL';else if(['OUT','STOPPAGE'].includes(p.kind))key='OUT_OF_PLAY';else if(p.kind==='TOUCH'){if(['SECURE','CARRY'].includes(p.action)&&p.actor?.startsWith('CHUO'))key='CHUO_CONTROL';else if(p.actor==='OPPONENT')key=p.action==='SHOT'?'OPPONENT_SHOT':'OPPONENT_PLAY';else if(p.actor?.startsWith('CHUO'))key='CHUO_PLAY';}}
  return {key,definition:e.codebook_version==='1.0'?'OBSERVED_TWO_V1':e.codebook_version==='0.4'?'NEXT_TWO_PLAYS_V1':'NEXT_PLAY_V1'};
 }
-export const OUTCOMES={GOAL:'失点',OTHER_GOAL:'その他・得点側不明のゴール',CHUO_CONTROL:'CHUO確保・コントロール',CHUO_PLAY:'CHUOのプレー',OPPONENT_SHOT:'OPPONENTシュート',OPPONENT_PLAY:'OPPONENTのプレー',OUT_OF_PLAY:'アウト',UNKNOWN:'判別不能',GK_POSSESSION:'GK確保（旧）',TEAM_POSSESSION:'CHUO保持（旧）',OPPONENT_POSSESSION:'OPPONENT保持（旧）',LOOSE_BALL:'ルーズ（旧）'};
+export const OUTCOMES={GOAL:'失点',OTHER_GOAL:'その他・得点側不明のゴール',CHUO_CONTROL:'中央大学のボールコントロール・確保',CHUO_PLAY:'中央大学のプレー',OPPONENT_SHOT:'相手のシュート',OPPONENT_PLAY:'相手のプレー',OUT_OF_PLAY:'アウト・中断',UNKNOWN:'判別不能',GK_POSSESSION:'GK確保（旧）',TEAM_POSSESSION:'CHUO保持（旧）',OPPONENT_POSSESSION:'OPPONENT保持（旧）',LOOSE_BALL:'ルーズ（旧）'};
 export const OUTCOME_COLORS={GOAL:'#c22b39',OTHER_GOAL:'#993f86',CHUO_CONTROL:'#08784d',CHUO_PLAY:'#167ba5',OPPONENT_SHOT:'#c36500',OPPONENT_PLAY:'#a87300',OUT_OF_PLAY:'#6659a5',UNKNOWN:'#777',GK_POSSESSION:'#08784d',TEAM_POSSESSION:'#08784d',OPPONENT_POSSESSION:'#a87300',LOOSE_BALL:'#777'};
