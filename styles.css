@@ -57,6 +57,7 @@
   --error-border: #cc9ca1;
 }
 body {padding-inline-start: var(--sidebar-width); font-variant-numeric: tabular-nums}
+body.sidebar-collapsed {padding-inline-start: 0}
 [hidden] {display: none !important}
 main {max-width: none; margin: 0; padding: 12px 16px 24px}
 h1 {font-size: 22px; line-height: 1.2; letter-spacing: 0}
@@ -170,14 +171,20 @@ input::selection,textarea::selection {color: var(--selection-text); background: 
 .data-actions {display: grid; gap: 4px; margin-top: 4px}
 .data-actions button {text-align: left; --button-bg: var(--sidebar-active)}
 .intro {
-  height: 52px;
+  min-height: 52px;
   background: #fff;
   border-bottom: 1px solid var(--line);
-  padding: 0 16px;
+  padding: 6px 16px;
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
+  justify-content: flex-start;
+  gap: 6px 12px;
 }
+#sidebarToggle {white-space: nowrap}
+.intro .version {margin-inline-start: auto}
+#compactSaveStatus .save-state {margin: 0; max-width: none; color: var(--muted)}
+#compactSaveStatus .save-state.error {color: var(--error)}
 .version {color: var(--muted); font-size: 12px}
 .panel {border-color: var(--line); border-radius: 5px; margin-bottom: 12px; min-width: 0}
 .panel-head {padding: 8px 12px; min-height: 44px; gap: 8px; border-bottom: 1px solid var(--line)}
@@ -302,6 +309,7 @@ footer {color: var(--muted); border-color: var(--line)}
 .video-panel :is(.file-button,button.play) {--button-border: #7d9dbf}
 .video-panel .video-meta,.video-panel .tagging,.video-panel .transport {padding: 6px 10px}
 #pitchContainer svg {max-height: 320px; display: block; margin: auto}
+.sidebar-collapsed #pitchContainer svg {max-height: clamp(320px, 60vh, 520px)}
 
 #sessionName {font-weight: 700; margin-inline-start: .5rem}
 #sessionForm .field-note {margin-block: .4rem}
