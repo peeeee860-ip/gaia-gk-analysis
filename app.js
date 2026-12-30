@@ -21,6 +21,27 @@ let dbPage=0, dbSort='date', dbDescending=true;
 const dbColumns=new Set(['date','gk','delivery','contact','status']);
 let latestVideoTime=0,frameHandle=null;
 const video=$('#video');
+const sidebar=$('#appSidebar'),sidebarToggle=$('#sidebarToggle'),compactSaveStatus=$('#compactSaveStatus');
+const sidebarPreference='gaia.sidebarCollapsed';
+function setSidebarCollapsed(collapsed){
+ sidebar.hidden=collapsed;
+ document.body.classList.toggle('sidebar-collapsed',collapsed);
+ sidebarToggle.setAttribute('aria-expanded',String(!collapsed));
+ sidebarToggle.textContent=collapsed?'サイドバーを開く':'サイドバーを閉じる';
+ const status=$('#saveStatus');
+ if(collapsed)compactSaveStatus.append(status);
+ else if(status.parentElement!==sidebar)sidebar.insertBefore(status,$('#helpButton'));
+ compactSaveStatus.hidden=!collapsed;
+}
+let sidebarCollapsed=false;
+try{sidebarCollapsed=localStorage.getItem(sidebarPreference)==='1';}catch{}
+setSidebarCollapsed(sidebarCollapsed);
+sidebarToggle.hidden=false;
+sidebarToggle.onclick=()=>{
+ const collapsed=!sidebar.hidden;
+ setSidebarCollapsed(collapsed);
+ try{localStorage.setItem(sidebarPreference,collapsed?'1':'0');}catch{}
+};
 function notify(message,error=false){$('#toast').textContent=message;$('#toast').classList.toggle('error',error);$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,error?8000:4000);}
 function confirmAction(title,message){const d=$('#confirmDialog');$('#confirmTitle').textContent=title;$('#confirmText').textContent=message;d.showModal();return new Promise(resolve=>{const finish=v=>{d.close();resolve(v);};$('#confirmYes').onclick=()=>finish(true);$('#confirmNo').onclick=()=>finish(false);d.oncancel=e=>{e.preventDefault();finish(false);};});}
 function e(){return state.draft;}

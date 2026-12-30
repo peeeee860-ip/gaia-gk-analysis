@@ -5,10 +5,10 @@
 <meta name="description" content="GAIA — ゴールキーパーの介入を、映像とピッチで記録するローカル分析スタジオ。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>GAIA | GK Intervention Studio</title>
-<link rel="stylesheet" href="./styles.css?v=timeline-1"><script type="module" src="./app.js?v=ja-1"></script>
+<link rel="stylesheet" href="./styles.css?v=sidebar-1"><script type="module" src="./app.js?v=sidebar-1"></script>
 </head>
 <body>
-<header class="topbar">
+<header class="topbar" id="appSidebar">
  <a class="brand" href="#studio" aria-label="GAIA スタジオ"><span class="brandmark">G</span><span>GAIA<small>GOALKEEPER ANALYSIS</small></span></a>
  <nav aria-label="メイン画面"><button data-view="sessions" class="active">Match Sessions</button><button data-view="studio">Coding Studio</button><button data-view="database">Event Database <span id="eventCount">0</span></button></nav>
  <details class="data-management"><summary>Data Management</summary><div class="data-actions">
@@ -18,7 +18,12 @@
  <div class="save-state" id="saveStatus" role="status">ローカル保存を準備中</div>
  <button id="helpButton" class="icon-button" aria-label="使い方">?</button>
 </header>
-<div class="intro"><h1 id="pageTitle">Match Sessions</h1><span class="version">v1.0</span></div>
+<div class="intro">
+ <button id="sidebarToggle" type="button" aria-controls="appSidebar" aria-expanded="true" hidden>サイドバーを閉じる</button>
+ <h1 id="pageTitle">Match Sessions</h1>
+ <div id="compactSaveStatus" hidden></div>
+ <span class="version">v1.0</span>
+</div>
 <main>
 <section id="sessionsView" class="view"><div class="panel"><div class="panel-head"><div><h2>Sessions</h2><p class="muted">試合情報と登録GKを設定してから記録を開始します。</p></div><button id="createSession" class="primary">試合セッションを作成</button><button id="showDeletedSessions">削除した試合セッション</button></div><div class="session-toolbar"><label>カテゴリー<select id="sessionCategoryFilter"><option value="">すべて</option><option>A</option><option>B1</option><option>B2</option></select></label><label>検索<input id="sessionSearch" placeholder="試合名・GK名・対戦相手"></label><label>開始日<input id="sessionFrom" type="date"></label><label>終了日<input id="sessionTo" type="date"></label></div><div id="sessionList" class="table-wrap"></div></div></section>
 <section id="studioView" class="view" hidden>
